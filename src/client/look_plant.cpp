@@ -775,9 +775,9 @@ render::LevelLook plant_look() {
     look.high.y = 8.0f;
     look.mirror_point = {0, 3.0f, 0};
     look.haze = {0.90f, 0.96f, 1.0f};
-    look.haze_density = 0.0075f;
-    look.wetness = 0.78f;
-    look.exposure = 1.5f;
+    look.haze_density = 0.0040f;
+    look.wetness = 0.66f;
+    look.exposure = 2.0f;
 
     kit.build.attach(0, 2);
     kit.build.bevel = 0.0f;

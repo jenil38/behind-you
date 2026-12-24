@@ -108,8 +108,8 @@ Cloth dress(const Biped& j, bool torn) {
 // Pouches, buckles, laces: everything on a person that has edges.
 void gear(MeshBuilder& b, const Biped& j) {
     const Vec3 middle = j.chest + Vec3{0, 0.012f, 0};
-    const Rgb cloth = rgb(0x3d423a);
-    const Rgb dark = rgb(0x262a2b);
+    const Rgb cloth = rgb(0x5d6458);
+    const Rgb dark = rgb(0x2c3132);
     b.bevel = 0.006f;
     b.bone = spine;
     b.material = Material::fabric;
@@ -226,8 +226,8 @@ void masked_head(MeshData& plain, MeshData& colored, Vec3 at, float cell) {
     const Clay* all[] = {&hood, &mask, &shell};
     join(plain, hood.mesh(cell * 1.3f, Material::fabric, rgb(0x363b3b), all));
     join(plain, mask.mesh(cell, Material::polymer, rgb(0x2b2e2f), all));
-    join(plain, shell.mesh(cell, Material::painted_metal, rgb(0x646c68), all));
-    join(colored, stripe.mesh(cell, Material::painted_metal, {0.9f, 0.9f, 0.9f}, all));
+    join(colored, shell.mesh(cell, Material::painted_metal, {0.85f, 0.85f, 0.85f}, all));
+    join(plain, stripe.mesh(cell, Material::painted_metal, rgb(0xdfe3de), all));
 
     MeshBuilder b;
     b.bone = head;
@@ -312,9 +312,10 @@ BodyMesh make_human(float coarse) {
         hand(gloves, {on(s, h.wrist), on(s, h.along), on(s, h.palm)}, s, {});
     }
     const Clay* all[] = {&c.trousers, &c.jacket, &c.boots, &c.vest, &gloves};
-    join(out.plain, c.trousers.mesh(0.0150f * coarse, Material::fabric, rgb(0x50564f), all));
-    join(out.plain, c.jacket.mesh(0.0145f * coarse, Material::fabric, rgb(0x515a57), all));
-    join(out.plain, c.vest.mesh(0.0120f * coarse, Material::fabric, rgb(0x363b34), all));
+    join(out.plain, c.trousers.mesh(0.0150f * coarse, Material::fabric, rgb(0x555c55), all));
+    join(out.plain, c.jacket.mesh(0.0145f * coarse, Material::fabric, rgb(0x5f6a6a), all));
+    // The vest, the helmet and the arm bands wear the player's colour.
+    join(out.colored, c.vest.mesh(0.0120f * coarse, Material::fabric, {0.80f, 0.80f, 0.80f}, all));
     join(out.plain, c.boots.mesh(0.0130f * coarse, Material::polymer, rgb(0x3f362c), all));
     join(out.plain, c.soles.mesh(0.0130f * coarse, Material::polymer, rgb(0x1a1a1a), all));
     join(out.plain, gloves.mesh(0.0072f * coarse, Material::fabric, rgb(0x333737), all));
@@ -323,7 +324,6 @@ BodyMesh make_human(float coarse) {
     join(out.plain, b.take());
     masked_head(out.plain, out.colored, j.head, 0.0085f * coarse);
 
-    // Where a player's colour shows: arm bands, shoulders and the back of the pack.
     Clay bands;
     bands.melt = 0.004f;
     for (const float s : sides) {

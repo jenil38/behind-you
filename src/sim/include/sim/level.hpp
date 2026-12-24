@@ -41,6 +41,21 @@ enum class Prop : std::uint8_t {
     turbine,
     breaker,
     post,
+    // Desert airfield
+    hangar_wall,
+    hangar_roof,
+    aircraft_floor,
+    aircraft_side,
+    aircraft_roof,
+    aircraft_nose,
+    aircraft_wing,
+    aircraft_engine,
+    tower,
+    building,
+    tank,
+    truck,
+    sandbags,
+    radio,
 };
 
 struct LevelBox {
@@ -66,6 +81,9 @@ struct Level {
     const char* goal = "";
     Tell tell = Tell::shadow;
     JobKind job = JobKind::carry;
+    float job_seconds = 24.0f;  // at one machine
+    int danger = 0;             // how many monsters, how often, and of which kinds
+    bool boss = false;          // the Warden comes when the work is done
     std::vector<LevelBox> boxes;
     // Corners of the walkable area. Only x and z matter.
     math::Vec3 low;

@@ -19,9 +19,7 @@ constexpr int won_time = seconds(15);
 constexpr int first_spawn_delay = seconds(3);
 
 constexpr float pickup_reach = 1.2f;
-constexpr float pump_seconds = 24.0f;    // for one person
 constexpr float second_hand = 0.6f;      // two are faster, but then nobody looks out
-constexpr float breaker_seconds = 14.0f;
 constexpr float progress_lost_per_second = 0.04f;  // while nobody works on it
 
 float flat_distance(Vec3 a, Vec3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
@@ -228,7 +226,7 @@ void World::work_on_jobs(float dt) {
     }
 
     const bool together = level().job == JobKind::hold_together;
-    const float needed = together ? breaker_seconds : pump_seconds;
+    const float needed = level().job_seconds;
     std::vector<float> speed(jobs_.size());
     for (std::size_t i = 0; i < jobs_.size(); ++i) {
         const int here = job_active(i) ? hands(jobs_[i]) : 0;
@@ -290,7 +288,7 @@ void World::update_phase() {
             }
             return;
         case Phase::playing:
-            if (all_done && last_level) {
+            if (all_done && level().boss) {
                 set_phase(Phase::boss);
                 spawn(MonsterKind::warden, level().monster_spawns.front());
             } else if (all_done) {
@@ -299,7 +297,7 @@ void World::update_phase() {
             break;
         case Phase::boss:
             if (!boss_alive()) {
-                set_phase(Phase::won, won_time);
+                set_phase(last_level ? Phase::won : Phase::cleared, last_level ? won_time : results_time);
                 return;
             }
             break;

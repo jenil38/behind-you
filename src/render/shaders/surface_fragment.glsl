@@ -18,6 +18,7 @@ layout(location = 0) out vec4 light_out;
 uniform vec3 instance_tint;
 uniform vec3 instance_glow;
 #ifdef MOVING
+uniform vec3 instance_outline;
 uniform int first_spot;  // what is held in the hand is not in the beam of its own lamp
 #else
 const int first_spot = 0;
@@ -214,6 +215,11 @@ void main() {
         result = mix(result, vec3(0.0), 0.5) + base * level * level * 60.0 * power;
     }
     result += instance_glow * (0.4 + 0.6 * paint.rgb);
+#ifdef MOVING
+    // As bright as the surroundings, or it would be lost in the sun and blinding indoors.
+    float edge = 1.0 - clamp(dot(n0, v), 0.0, 1.0);
+    result += instance_outline * edge * edge * edge * (0.05 + ground.w);
+#endif
 #ifdef MIRRORED
     result = min(result, vec3(14.0));  // or a lamp would be a hard white spot, however faint the mirror
 #endif

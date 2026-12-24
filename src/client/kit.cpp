@@ -22,6 +22,20 @@ Rgb average_color(sim::Prop prop) {
         case sim::Prop::transformer: return {0.20f, 0.22f, 0.21f};
         case sim::Prop::breaker: return {0.22f, 0.22f, 0.20f};
         case sim::Prop::post: return {0.15f, 0.15f, 0.15f};
+        case sim::Prop::hangar_wall:
+        case sim::Prop::hangar_roof: return {0.34f, 0.36f, 0.36f};
+        case sim::Prop::aircraft_side:
+        case sim::Prop::aircraft_roof:
+        case sim::Prop::aircraft_nose:
+        case sim::Prop::aircraft_wing:
+        case sim::Prop::aircraft_engine: return {0.50f, 0.50f, 0.48f};
+        case sim::Prop::aircraft_floor: return {0.16f, 0.16f, 0.16f};
+        case sim::Prop::tower:
+        case sim::Prop::building: return {0.52f, 0.48f, 0.42f};
+        case sim::Prop::tank: return {0.55f, 0.54f, 0.50f};
+        case sim::Prop::truck: return {0.42f, 0.30f, 0.12f};
+        case sim::Prop::sandbags: return {0.42f, 0.34f, 0.23f};
+        case sim::Prop::radio: return {0.35f, 0.16f, 0.06f};
         default: return {0.30f, 0.29f, 0.27f};
     }
 }

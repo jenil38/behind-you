@@ -7,6 +7,7 @@
 #include "net/bytes.hpp"
 #include "net/framing.hpp"
 #include "net/protocol.hpp"
+#include "sim/level.hpp"
 
 using Result = net::FrameDecoder::Result;
 using Bytes = std::vector<std::uint8_t>;
@@ -186,7 +187,7 @@ TEST_CASE("invalid messages are refused") {
     CHECK_FALSE(net::decode_input(unframe(net::encode(net::Hello{1, "wrong type"}))));
 
     sim::Snapshot odd = full_snapshot();
-    odd.level = 3;  // there is no fourth level
+    odd.level = static_cast<std::uint8_t>(sim::levels().size());  // one too many
     CHECK_FALSE(net::decode_snapshot(unframe(net::encode(odd))));
     odd = full_snapshot();
     odd.monsters[5].position.x = nan;

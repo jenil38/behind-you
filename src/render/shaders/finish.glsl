@@ -42,8 +42,8 @@ void main() {
 
     vec2 centered = uv * 2.0 - 1.0;
     float rim = dot(centered, centered);
-    c *= mix(1.0, 0.62, smoothstep(0.4, 2.0, rim));
-    c *= 1.0 - dread * 0.75 * smoothstep(0.15, 1.5, rim);
+    c *= mix(1.0, 0.82, smoothstep(0.5, 2.0, rim));
+    c *= 1.0 - dread * 0.50 * smoothstep(0.15, 1.5, rim);
     c = mix(c, vec3(luminance(c)) * vec3(0.95, 0.98, 1.05), gray);
     c = mix(c, vec3(luminance(c)) * vec3(1.5, 0.10, 0.06) + vec3(0.010, 0.0, 0.0), hurt * smoothstep(0.1, 1.6, rim));
 

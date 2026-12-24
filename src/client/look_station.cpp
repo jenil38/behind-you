@@ -590,18 +590,18 @@ void lamps(Kit& kit) {
         State state;
         float y = 4.12f;
     };
-    for (const Spot& spot : {Spot{-20.5f, -6.4f, dead}, {-13.8f, -6.4f, on}, {-7.4f, -6.4f, bad}, {-1.0f, -6.4f, dead}, {5.4f, -6.4f, on},
-                             {11.8f, -6.4f, bad}, {18.6f, -6.4f, on}, {-20.5f, -0.6f, on}, {-13.8f, -0.6f, bad}, {-7.4f, -0.6f, on},
-                             {5.4f, -0.6f, on}, {11.8f, -0.6f, dead}, {-20.5f, 5.3f, dead}, {-13.8f, 5.3f, on}, {-7.4f, 5.3f, dead},
-                             {-1.0f, 5.3f, on}, {5.4f, 5.3f, bad}, {11.8f, 5.3f, on}, {18.6f, 5.3f, dead}, {-19.6f, 10.4f, bad},
-                             {-13.2f, 10.4f, on}, {-4.6f, 10.4f, dead}, {3.2f, 10.4f, on}, {12.6f, 10.4f, on}, {20.0f, 10.4f, bad}}) {
+    for (const Spot& spot : {Spot{-20.5f, -6.4f, on}, {-13.8f, -6.4f, on}, {-7.4f, -6.4f, bad}, {-1.0f, -6.4f, on}, {5.4f, -6.4f, on},
+                             {11.8f, -6.4f, on}, {18.6f, -6.4f, on}, {-20.5f, -0.6f, on}, {-13.8f, -0.6f, on}, {-7.4f, -0.6f, on},
+                             {5.4f, -0.6f, on}, {11.8f, -0.6f, on}, {-20.5f, 5.3f, on}, {-13.8f, 5.3f, on}, {-7.4f, 5.3f, dead},
+                             {-1.0f, 5.3f, on}, {5.4f, 5.3f, bad}, {11.8f, 5.3f, on}, {18.6f, 5.3f, on}, {-19.6f, 10.4f, on},
+                             {-13.2f, 10.4f, on}, {-4.6f, 10.4f, on}, {3.2f, 10.4f, on}, {12.6f, 10.4f, on}, {20.0f, 10.4f, bad}}) {
         kit.use(Material::steel, {0.45f, 0.45f, 0.44f});
         for (const float s : {-0.55f, 0.55f}) {
             kit.build.cylinder({spot.x + s, spot.y + 0.1f, spot.z}, {spot.x + s, 4.6f, spot.z}, 0.006f, 6, false);
         }
         const std::size_t count = kit.look.lamps.size();
         kit.strip_lamp({spot.x, spot.y, spot.z}, {1, 0, 0}, {0, -1, 0}, 1.55f, spot.state == dead ? Rgb{0.05f, 0.05f, 0.05f} : tube,
-                       spot.state == dead ? 0.0f : 105.0f, spot.state == bad);
+                       spot.state == dead ? 0.0f : 170.0f, spot.state == bad);
         if (spot.state == dead) {
             kit.look.lamps.resize(count);
         }
@@ -1117,8 +1117,8 @@ render::LevelLook station_look() {
     look.high.y = kit.level.ceiling;
     look.mirror_point = {4.6f, 2.3f, -0.6f};
     look.haze = {0.92f, 1.0f, 0.96f};
-    look.haze_density = 0.020f;
-    look.exposure = 1.45f;
+    look.haze_density = 0.006f;
+    look.exposure = 2.25f;
     // What light picks up as it bounces around.
     look.boxes[0].albedo = {0.10f, 0.11f, 0.10f};
     look.boxes[5].albedo = {0.22f, 0.21f, 0.19f};

@@ -14,7 +14,7 @@ void main() {
     }
     if (flash > 0.0) {
         float near_bolt = pow(max(0.0, dot(d, normalize(lightning * vec3(1.0, 0.6, 1.0)))), 5.0);
-        c.rgb += vec3(0.62, 0.72, 1.0) * flash * c.a * (0.10 + 1.6 * near_bolt);
+        c.rgb += vec3(0.62, 0.72, 1.0) * flash * c.a * (0.45 + 2.6 * near_bolt);
     }
     light_out = vec4(c.rgb, 1.0);
 }

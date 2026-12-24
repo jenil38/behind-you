@@ -116,6 +116,7 @@ Level flooded_station() {
     level.goal = "Start the 3 pumps";
     level.tell = Tell::ripples;
     level.job = JobKind::hold;
+    level.danger = 1;
     level.ceiling = 4.6f;
     level.water = 0.22f;
     enclose(level, 24, 14, level.ceiling);
@@ -185,6 +186,9 @@ Level power_plant() {
     level.goal = "Hold both live breakers at the same time";
     level.tell = Tell::lightning;
     level.job = JobKind::hold_together;
+    level.job_seconds = 14.0f;
+    level.danger = 2;
+    level.boss = true;
     enclose(level, 26, 26, 6);
 
     for (const float sx : {-1.0f, 1.0f}) {
@@ -214,10 +218,118 @@ Level power_plant() {
     return level;
 }
 
+// By far the largest: a runway in the desert, with a cargo plane on its belly that
+// can be walked through.
+Level desert_airfield() {
+    Level level;
+    level.name = "Desert airfield";
+    level.goal = "Switch on the 5 radio beacons";
+    level.tell = Tell::shadow;
+    level.job = JobKind::hold;
+    level.job_seconds = 12.0f;
+    level.danger = 2;
+    level.boss = true;
+    level.sun = math::normalize({-0.55f, 0.62f, 0.35f});
+    constexpr float half_x = 52;
+    constexpr float half_z = 38;
+    level.low = {-half_x, 0, -half_z};
+    level.high = {half_x, 0, half_z};
+    put(level, Prop::ground, 0, 0, half_x * 2 + 2, 1, half_z * 2 + 2, -1);
+    put(level, Prop::fence, 0, -half_z - 0.5f, half_x * 2 + 2, 5, 1);
+    put(level, Prop::fence, 0, half_z + 0.5f, half_x * 2 + 2, 5, 1);
+    put(level, Prop::fence, -half_x - 0.5f, 0, 1, 5, half_z * 2);
+    put(level, Prop::fence, half_x + 0.5f, 0, 1, 5, half_z * 2);
+
+    // The plane, nose to the east. Its ramp and four doors are open.
+    constexpr float plane_z = 2.0f;
+    put(level, Prop::aircraft_floor, 2, plane_z, 28, 0.4f, 4.7f);
+    for (const float side : {-1.0f, 1.0f}) {
+        for (const auto& [from, to] : {std::pair{-12.0f, -7.0f}, {-5.0f, 7.0f}, {9.0f, 16.0f}}) {
+            put(level, Prop::aircraft_side, (from + to) / 2, plane_z + side * 2.35f, to - from, 3.0f, 0.3f, 0.4f);
+        }
+        for (const float out : {8.0f, 14.0f}) {
+            put(level, Prop::aircraft_engine, 6.6f, plane_z + side * out, 5.0f, 1.3f, 1.3f, 3.5f);
+        }
+    }
+    put(level, Prop::aircraft_roof, 0, plane_z, 32, 1.3f, 4.7f, 3.4f);
+    put(level, Prop::aircraft_nose, 18.6f, plane_z, 5.2f, 4.0f, 4.4f);
+    put(level, Prop::aircraft_wing, 5.0f, plane_z, 4.4f, 0.5f, 38, 4.8f);
+
+    // Two hangars, open to the runway, with doors at the back and the sides.
+    for (const float x : {-26.0f, 18.0f}) {
+        constexpr float tall = 7.0f;
+        constexpr float back = -35.0f;
+        constexpr float front = -19.0f;
+        for (const float side : {-1.0f, 1.0f}) {
+            put(level, Prop::hangar_wall, x + side * 9.5f, front, 5.0f, tall, 0.4f);
+            put(level, Prop::hangar_wall, x + side * 6.75f, back, 10.5f, tall, 0.4f);
+            put(level, Prop::hangar_wall, x + side * 11.8f, -31.6f, 0.4f, tall, 6.4f);
+            put(level, Prop::hangar_wall, x + side * 11.8f, -22.6f, 0.4f, tall, 6.8f);
+            put(level, Prop::hangar_wall, x + side * 11.8f, -27.2f, 0.4f, tall - 2.6f, 2.4f, 2.6f);
+        }
+        put(level, Prop::hangar_wall, x, back, 3.0f, tall - 2.6f, 0.4f, 2.6f);
+        put(level, Prop::hangar_wall, x, front, 14.0f, 1.6f, 0.4f, tall - 1.6f);
+        put(level, Prop::hangar_roof, x, -27, 24.4f, 0.4f, 16.8f, tall);
+    }
+
+    put(level, Prop::tower, 32, 27, 6, 13, 6);
+    put(level, Prop::building, -3, 29, 18, 4.2f, 8);
+    put(level, Prop::tank, -33, 26, 6, 5, 6);
+    put(level, Prop::tank, -24.5f, 29, 6, 5, 6);
+    put(level, Prop::truck, 29, 9.5f, 7.6f, 2.9f, 2.5f);
+    put(level, Prop::truck, -27, -9, 7.6f, 2.9f, 2.5f);
+
+    container_x(level, -36, 12, long_container);
+    container_z(level, -42.5f, 21, short_container);
+    container_x(level, -14, 17, short_container);
+    container_x(level, -14, 17, short_container, container_height);
+    container_x(level, 13, 20, long_container);
+    container_z(level, 21.8f, 28.5f, short_container);
+    container_z(level, 43, 17, long_container);
+    container_x(level, 38, -13, long_container);
+    container_z(level, 44, -24, short_container);
+    container_x(level, 38, -33, short_container);
+    container_z(level, -43, -20, long_container);
+    container_x(level, -4, -14, short_container);
+    container_z(level, -5, -28, long_container);
+    container_z(level, -5, -28, short_container, container_height);
+
+    for (const auto& [x, z] : {std::pair{-33.0f, -32.5f}, {-31.7f, -32.5f}, {-20.0f, -23.0f}, {12.0f, -23.0f}, {25.5f, -32.0f},
+                               {25.5f, -30.7f}, {-7.6f, 17.0f}, {6.0f, 17.0f}, {38.6f, 9.0f}, {-1.2f, -17.0f},
+                               {-39.0f, 24.0f}, {36.6f, -10.9f}, {-28.9f, 14.4f}, {48.5f, 27.0f}}) {
+        crate(level, x, z);
+    }
+    for (const auto& [x, z] : {std::pair{-38.0f, 0.0f}, {-24.0f, 3.0f}, {28.0f, -4.0f}, {38.0f, 3.5f}, {-18.0f, -7.0f}}) {
+        put(level, Prop::sandbags, x, z, 0.9f, 1.1f, 4.0f);
+    }
+    for (const auto& [x, z] : {std::pair{-32.0f, -14.5f}, {24.0f, -14.5f}, {4.0f, 12.6f}, {-20.0f, 11.0f}}) {
+        put(level, Prop::sandbags, x, z, 4.0f, 1.1f, 0.9f);
+    }
+    for (const auto& [x, z] : {std::pair{-31.0f, 6.0f}, {-14.5f, -11.0f}, {12.0f, -9.5f}, {33.0f, 16.0f}, {47.0f, -6.0f}}) {
+        put(level, Prop::barrier, x, z, 0.6f, 0.95f, 3.0f);
+    }
+
+    for (const auto& [x, y, z] : {std::array{-26.0f, 0.0f, -30.0f}, {18.0f, 0.0f, -30.0f}, {14.8f, 0.4f, 2.0f},
+                                  {-46.0f, 0.0f, 33.0f}, {41.0f, 0.0f, 31.0f}}) {
+        put(level, Prop::radio, x, z, 0.9f, 1.4f, 0.9f, y);
+    }
+
+    level.player_spawns = {{-48, 0, -2.4f}, {-48, 0, -0.8f}, {-48, 0, 0.8f}, {-48, 0, 2.4f}};
+    level.monster_spawns = {{45, 0, -2},     {48, 0, 34},     {48, 0, -34},   {-48, 0, -34},   {-36, 0, 35},
+                            {-26, 0, -36.5f}, {18, 0, -36.5f}, {-11, 0, -30},  {2, 0, -30},     {-20, 0, -32},
+                            {12, 0, -32},    {32, 0, -29},    {-9, 0, 35},    {12, 0, 34},     {26, 0, 33},
+                            {25, 0, 20},     {-18, 0, 24},    {-29, 0, 34},   {-46, 0, 13},    {-48, 0, -14},
+                            {10, 0, 14},     {-8, 0, -9},     {22, 0, -9},    {48.5f, 0, 14},  {34, 0, -17},
+                            {-36, 0, -16},   {0, 0, 22},      {37, 0, 21},     {-36, 0, 14.8f}, {-40.3f, 0, -22}};
+    level.job_spots = {{-26, 0, -28.6f}, {18, 0, -28.6f}, {13.4f, 0.4f, 2}, {-46, 0, 31.6f}, {41, 0, 29.6f}};
+    level.exit = {46, 0, 3};
+    return level;
+}
+
 }  // namespace
 
 std::span<const Level> levels() {
-    static const std::array all{container_yard(), flooded_station(), power_plant()};
+    static const std::array all{container_yard(), flooded_station(), power_plant(), desert_airfield()};
     return all;
 }
 

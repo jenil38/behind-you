@@ -125,6 +125,7 @@ target_link_libraries(sound_bank PUBLIC audio PRIVATE arena_options)
 add_library(level_looks STATIC
     src/client/kit.cpp
     src/client/level_look.cpp
+    src/client/look_airfield.cpp
     src/client/look_plant.cpp
     src/client/look_station.cpp
     src/client/look_yard.cpp)

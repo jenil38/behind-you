@@ -14,6 +14,8 @@ namespace sim {
 struct WorldTestAccess {
     static constexpr int never = 1'000'000;
 
+    static math::Vec3 find_spawn(World& w) { return w.find_spawn(); }
+
     static void begin(World& w, int level, Phase phase = Phase::playing) {
         w.load_level(level);
         w.set_phase(phase);
@@ -527,10 +529,12 @@ TEST_CASE("The boss turns to someone else in mid-fight, and is stunned when it h
 }
 
 TEST_CASE("The boss calls for help as it weakens, and its end wins the game") {
-    World world = playing(2, 2, Phase::boss);
-    Access::put(world, 1, {0, 0, 13});
-    Access::put(world, 2, {-2, 0, 13});
-    const ecs::Entity boss = Access::monster(world, MonsterKind::warden, {0, 0, 19}, 1);
+    const int last = static_cast<int>(levels().size()) - 1;
+    REQUIRE(levels()[static_cast<std::size_t>(last)].boss);
+    World world = playing(2, last, Phase::boss);
+    Access::put(world, 1, {34, 0, -7});
+    Access::put(world, 2, {32, 0, -7});
+    const ecs::Entity boss = Access::monster(world, MonsterKind::warden, {34, 0, -1}, 1);
     Access::freeze(world, boss);
     const int full = Access::health(world, boss).maximum;
     Access::health(world, boss).current = full * 2 / 3 + 5;
@@ -542,6 +546,34 @@ TEST_CASE("The boss calls for help as it weakens, and its end wins the game") {
     CHECK(run_until(world, 16.0f, [&] { return world.view_for(1).phase == Phase::briefing; }));
     CHECK(world.view_for(1).level == 0);
     CHECK(Access::round(world) == 1);
+}
+
+TEST_CASE("A boss before the last level opens the way to the next one") {
+    World world = playing(2, 2, Phase::boss);
+    REQUIRE(levels()[2].boss);
+    const ecs::Entity boss = Access::monster(world, MonsterKind::warden, {0, 0, 19}, 1);
+    Access::put(world, 1, {0, 0, 13});
+    Access::put(world, 2, {-2, 0, 13});
+    Access::freeze(world, boss);
+    Access::health(world, boss).current = 5;
+    world.set_input(1, {button_fire, math::pi, 0});
+    CHECK(run_until(world, 2.0f, [&] { return world.view_for(1).phase == Phase::cleared; }));
+    CHECK(run_until(world, 8.0f, [&] { return world.view_for(1).phase == Phase::briefing; }));
+    CHECK(world.view_for(1).level == 3);
+    CHECK(Access::round(world) == 0);
+}
+
+TEST_CASE("On a huge map monsters still arrive from nearby") {
+    World world = playing(2, 3);
+    Access::put(world, 1, {-46, 0, 0});
+    Access::put(world, 2, {-46, 0, 2});
+    int arrived = 0;
+    for (int i = 0; i < 40; ++i) {
+        const Vec3 spot = Access::find_spawn(world);
+        const float d = std::min(math::length(spot - Vec3{-46, 0, 0}), math::length(spot - Vec3{-46, 0, 2}));
+        arrived += d < 33.0f && d > 10.0f;
+    }
+    CHECK(arrived == 40);
 }
 
 TEST_CASE("A teammate can help a fallen player up") {

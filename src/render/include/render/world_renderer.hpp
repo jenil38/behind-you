@@ -68,6 +68,7 @@ struct Instance {
     std::uint32_t first_bone = 0;  // into Scene::bones
     Rgb tint;                      // multiplies the mesh's own
     Rgb glow{0, 0, 0};
+    Rgb outline{0, 0, 0};  // light along its edges, so that it stands out from what is behind
     bool visible = true;
     bool casts_shadow = true;
     bool mirrored = true;  // shows up in water and puddles

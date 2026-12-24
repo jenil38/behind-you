@@ -360,6 +360,7 @@ struct WorldRenderer::Impl {
             if (looks) {
                 shader.set("instance_tint", Vec3{instance.tint.r, instance.tint.g, instance.tint.b});
                 shader.set("instance_glow", Vec3{instance.glow.r, instance.glow.g, instance.glow.b});
+                shader.set("instance_outline", Vec3{instance.outline.r, instance.outline.g, instance.outline.b});
             }
             const bool rough = instance.rough != no_mesh && (which != Which::view || far_away(scene, instance));
             meshes[rough ? instance.rough : instance.mesh]->draw(GpuMesh::Part::solid, nullptr);

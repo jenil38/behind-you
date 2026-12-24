@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 #include "sim/components.hpp"
 #include "sim/world.hpp"
@@ -45,6 +46,7 @@ constexpr int dying_time = seconds(1.6f);
 constexpr int reveal_time = seconds(2.5f);
 constexpr int path_interval = 12;
 constexpr float safe_spawn_distance = 11.0f;
+constexpr float far_spawn_distance = 32.0f;  // from here it would take too long to arrive
 constexpr int max_monsters = 12;
 
 float flat_distance(Vec3 a, Vec3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
@@ -101,7 +103,8 @@ void World::spawn_monsters() {
         return;
     }
     const int players = player_count();
-    int limit = players + level_ * (players - 1) / 2 + round_;
+    const int danger = level().danger;
+    int limit = players + danger * (players - 1) / 2 + round_;
     if (phase_ == Phase::leaving) limit += 2;
     if (phase_ == Phase::boss) limit = players - 1 + round_;
     if (monster_count() >= std::min(limit, max_monsters)) {
@@ -117,16 +120,16 @@ void World::spawn_monsters() {
     const bool started = jobs_done() > 0;
     const float dice = random(0.0f, 1.0f);
     MonsterKind kind = MonsterKind::stalker;
-    if ((level_ > 0 || round_ > 0 || started) && dice < 0.35f) {
+    if ((danger > 0 || round_ > 0 || started) && dice < 0.35f) {
         kind = MonsterKind::crawler;
-    } else if ((level_ > 1 || round_ > 0 || (level_ == 1 && started)) && dice > 0.68f &&
+    } else if ((danger > 1 || round_ > 0 || (danger == 1 && started)) && dice > 0.68f &&
                mimics < players / 2) {
         kind = MonsterKind::mimic;
     }
     spawn(kind, find_spawn());
 
     // More often in later levels, and as a level goes on.
-    const float haste = static_cast<float>(level_) + static_cast<float>(round_) +
+    const float haste = static_cast<float>(danger) + static_cast<float>(round_) +
                         1.5f * static_cast<float>(jobs_done()) / static_cast<float>(jobs_.size());
     const float pause = 13.0f / (1.0f + 0.35f * haste) / static_cast<float>(players);
     spawn_ticks_ = seconds(std::max(0.8f, pause * random(0.7f, 1.3f)));
@@ -136,6 +139,8 @@ Vec3 World::find_spawn() {
     const std::vector<Vec3>& spots = level().monster_spawns;
     const auto start = static_cast<std::size_t>(random(0.0f, static_cast<float>(spots.size()) - 0.01f));
     Vec3 fallback = spots[start];
+    std::optional<Vec3> distant;
+    float distant_by = std::numeric_limits<float>::max();
     float furthest = -1.0f;
     for (std::size_t i = 0; i < spots.size(); ++i) {
         const Vec3 spot = spots[(start + i) % spots.size()];
@@ -149,14 +154,20 @@ Vec3 World::find_spawn() {
             }
         });
         if (nearest > safe_spawn_distance && !watched) {
-            return spot;  // out of nowhere, but never in plain view
+            if (nearest < far_spawn_distance) {
+                return spot;  // out of nowhere, but never in plain view
+            }
+            if (nearest < distant_by) {
+                distant_by = nearest;
+                distant = spot;
+            }
         }
         if (nearest > furthest) {
             furthest = nearest;
             fallback = spot;
         }
     }
-    return fallback;
+    return distant.value_or(fallback);
 }
 
 ecs::Entity World::spawn(MonsterKind kind, Vec3 feet) {

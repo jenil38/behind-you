@@ -49,12 +49,15 @@ vec3 sunlight_at(vec3 p) {
 const mat3 turn_a = mat3(0.80, 0.36, -0.48, -0.60, 0.48, -0.64, 0.0, 0.80, 0.60);
 const mat3 turn_b = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.0, 0.48, 0.64, 0.60);
 
+// With the sun high up the weather is fair: small white clouds in a blue sky.
+float fair() { return smoothstep(0.42, 0.70, sun.y); }
+
 // Broken banks of cloud: how much of the sky they fill varies from place to place.
 float cloud_at(vec3 p, float low, float high, bool close) {
     float h = (altitude(p) - low) / (high - low);
     if (h < 0.0 || h > 1.0) return 0.0;
     float bank = texture(cloud_noise, turn_b * vec3(p.x, p.y * 0.6, p.z) / 46000.0 + vec3(0.42, 0.21, 0.66)).r;
-    float cover = clamp(0.10 + 1.55 * (bank - 0.30), 0.0, 0.80);
+    float cover = clamp(0.10 + 1.55 * (bank - 0.30 - 0.05 * fair()), 0.0, 0.80 - 0.20 * fair());
     cover *= smoothstep(0.24, 0.44, cover);  // whole banks, and no crumbs between them
     if (cover <= 0.0) return 0.0;
     vec3 q = p * vec3(1.0, 1.35, 1.0);
@@ -120,7 +123,7 @@ vec3 sunset(vec3 d) {
             w = w * vec2(2.1, 2.3) + 0.37;
             weight *= 0.5;
         }
-        float veil = smoothstep(0.30, 0.95, hair * 0.75 + mask * 0.55) * smoothstep(0.03, 0.22, view.y);
+        float veil = smoothstep(0.30, 0.95, hair * 0.75 + mask * 0.55) * smoothstep(0.03, 0.22, view.y) * (1.0 - 0.75 * fair());
         light = mix(light, light * 0.75 + sunlight_at(view * 9000.0) * sun_power * (0.050 + 0.10 * pow(max(cosine, 0.0), 10.0)), veil * 0.62);
     }
     // Clouds, marched through step by step.
@@ -134,9 +137,9 @@ vec3 sunset(vec3 d) {
         float clear = 1.0;
         vec3 glow = vec3(0.0);
         float start = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))));
-        float glint = 0.40 * min(phase_dust, 1.6) + 0.115;
+        float glint = 0.40 * min(phase_dust, 1.6) + 0.115 + 0.10 * fair();
         vec3 sunny = sunlight_at(view * (from + to) * 0.5) * sun_power;
-        vec3 fill = vec3(0.165, 0.195, 0.285);
+        vec3 fill = vec3(0.165, 0.195, 0.285) * (1.0 + 4.0 * fair());
         for (int i = 0; i < steps && clear > 0.01; ++i) {
             vec3 p = view * (from + (float(i) + start) * width);
             float density = cloud_at(p, low, high, true);
@@ -164,7 +167,7 @@ vec3 sunset(vec3 d) {
     return light;
 }
 
-// Night, with rain clouds lit from below by a distant town.
+// Day, under heavy rain clouds that tear open towards the horizon.
 vec4 storm(vec3 d) {
     float up = max(d.y, 0.0);
     vec2 q = d.xz / (up + 0.10);
@@ -175,10 +178,11 @@ vec4 storm(vec3 d) {
     float fine = texture(cloud_noise, vec3(w * 7.0 + 0.1, 0.75)).r;
     float bellies = clamp(big * 0.62 + mid * 0.28 + fine * 0.10, 0.0, 1.0);
     float shape = smoothstep(0.30, 0.85, bellies);
-    float town = exp(-up * 5.0) * (0.55 + 0.45 * dot(normalize(d.xz + 1e-4), normalize(vec2(-0.6, -0.8))));
-    vec3 light = mix(vec3(0.0030, 0.0040, 0.0060), vec3(0.0130, 0.0155, 0.0200), shape);
-    light += vec3(0.060, 0.036, 0.018) * town * (0.35 + 0.9 * shape);
-    return vec4(light * 1.6, (0.15 + 0.85 * shape) * smoothstep(-0.02, 0.10, d.y));
+    float toward = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(vec2(-0.6, -0.8)));
+    vec3 light = mix(vec3(0.150, 0.185, 0.240), vec3(0.460, 0.500, 0.550), shape);
+    // Under the edge of the front the sky is clear and bright.
+    light = mix(light, vec3(0.95, 0.80, 0.58), exp(-up * 9.0) * (0.25 + 0.70 * toward));
+    return vec4(light, (0.15 + 0.85 * shape) * smoothstep(-0.02, 0.10, d.y));
 }
 
 void main() {

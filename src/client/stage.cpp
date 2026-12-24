@@ -219,6 +219,8 @@ struct Stage::Impl {
         const float r = std::sqrt(std::max(0.0f, 1 - y * y));
         return {r * std::cos(a), y, r * std::sin(a)};
     }
+    // Under the open sun nobody needs a flashlight.
+    bool sunny() const { return place().tell == sim::Tell::shadow; }
     const sim::Level& place() const { return sim::levels()[static_cast<std::size_t>(std::max(level, 0))]; }
     void play(Sound sound, Vec3 at, float volume = 1.0f, float spread = 0.06f, float delay = 0.0f) {
         cues.push_back({sound, at, false, volume, between(1 - spread, 1 + spread), delay});
@@ -381,8 +383,8 @@ struct Stage::Impl {
         return static_cast<std::uint32_t>(scene.bones.size() - 1);
     }
 
-    void body(const BodyIds& ids, std::uint32_t bones, Rgb color, Rgb tint, float glow, bool visible, bool mirrored) {
-        Instance plain{.mesh = ids.plain, .first_bone = bones, .tint = tint, .visible = visible, .mirrored = mirrored, .rough = ids.rough_plain};
+    void body(const BodyIds& ids, std::uint32_t bones, Rgb color, Rgb tint, float glow, Rgb outline, bool visible, bool mirrored) {
+        Instance plain{.mesh = ids.plain, .first_bone = bones, .tint = tint, .outline = outline, .visible = visible, .mirrored = mirrored, .rough = ids.rough_plain};
         scene.instances.push_back(plain);
         if (ids.has_colored) {
             Instance colored = plain;
@@ -446,13 +448,13 @@ struct Stage::Impl {
         // Squeezed together, nobody should see the inside of a helmet.
         const Vec3 off = position + Vec3{0, sim::eye_height, 0} - scene.camera.position;
         const bool visible = !own && (flat_length(off) > 0.46f || std::abs(off.y) > 0.9f);
-        body(bodies[0], push(Part::body, state.id, pose.bones), player_color(state.look) * 0.62f, {1, 1, 1}, 1.0f, visible, true);
+        body(bodies[0], push(Part::body, state.id, pose.bones), player_color(state.look) * 0.66f, {1, 1, 1}, 1.0f, player_color(state.look) * 1.1f + Rgb{0.12f, 0.12f, 0.12f}, visible, true);
         const std::uint32_t held = push(Part::rifle, state.id, pose.rifle);
         const float shine = state.carrying || state.down ? 0.0f : 1.0f;
         scene.instances.push_back({.mesh = rifle, .first_bone = held, .visible = visible});
         scene.instances.push_back({.mesh = magazine, .first_bone = held, .visible = visible});
         if (visible) {
-            const float lit = level == 0 ? 0.0f : 30.0f * shine;
+            const float lit = sunny() ? 0.0f : 30.0f * shine;
             scene.instances.push_back({.mesh = lamp, .first_bone = held, .glow = Rgb{1.0f, 0.94f, 0.82f} * lit, .casts_shadow = false});
         }
         if (state.carrying) {
@@ -461,9 +463,9 @@ struct Stage::Impl {
         scene.feet.push_back(feet + Vec3{0, 0.05f, 0});
         if (!own) {
             labels.push_back({position + Vec3{0, state.down ? -0.35f : 1.12f, 0}, state.look, state.down});
-            if (level != 0 && shine > 0.0f) {
+            if (!sunny() && shine > 0.0f) {
                 scene.flashlights.push_back({math::transform_point(pose.rifle, rifle_lamp + Vec3{0, 0, -0.02f}),
-                                             math::normalize(math::transform_direction(pose.rifle, {0, 0, -1})), 42.0f * (1.0f + 2.5f * person.flash)});
+                                             math::normalize(math::transform_direction(pose.rifle, {0, 0, -1})), 20.0f * (1.0f + 5.0f * person.flash)});
             }
         }
     }
@@ -542,7 +544,7 @@ struct Stage::Impl {
         }
         const bool visible = !state.shadow_only;
         const Rgb tint = Rgb{1, 1, 1} * (beast.tone * (1.0f + 0.8f * beast.flinch));
-        body(bodies[1 + static_cast<std::size_t>(state.kind)], bones, player_color(state.target) * 0.6f, tint, beast.glow, visible, visible);
+        body(bodies[1 + static_cast<std::size_t>(state.kind)], bones, player_color(state.target) * 0.6f, tint, beast.glow, Rgb{3.4f, 0.30f, 0.16f} * (dying ? 0.0f : 1.0f), visible, visible);
         beast.breath -= seconds;
         if (beast.breath <= 0.0f && !dying && state.kind != MonsterKind::warden) {
             beast.breath = between(2.1f, 3.4f);
@@ -861,7 +863,7 @@ struct Stage::Impl {
         flash_age = 10.0f;
         for (const Vec3 spot : place().job_spots) {
             // On top of the machine that belongs to the job.
-            const sim::Prop wanted = level == 1 ? sim::Prop::pump : sim::Prop::breaker;
+            const sim::Prop wanted = level == 1 ? sim::Prop::pump : level == 3 ? sim::Prop::radio : sim::Prop::breaker;
             const sim::LevelBox* best = nullptr;
             float nearest = 4.0f;
             for (const sim::LevelBox& solid : place().boxes) {
@@ -881,7 +883,7 @@ struct Stage::Impl {
         job_progress.resize(view.jobs.size(), 0);
         for (std::size_t i = 0; i < view.jobs.size(); ++i) {
             const sim::JobState& job = view.jobs[i];
-            if (level == 0) {
+            if (place().job == sim::JobKind::carry) {
                 if (job.carrier == sim::no_player && job.progress < 255) {
                     scene.instances.push_back({.mesh = can, .first_bone = push(math::translation(job.position) * math::rotation_y(0.7f * static_cast<float>(i) + 0.4f))});
                     scene.feet.push_back(job.position + Vec3{0, 0.08f, 0});
@@ -1247,9 +1249,9 @@ void Stage::update(const sim::Snapshot& view, std::span<const sim::Event> events
     s.see(view, me, self, seconds);
 
     // The player's own lamp comes first.
-    if (s.level != 0 && me) {
+    if (!s.sunny() && me) {
         const Mat4 camera = s.camera_place();
-        const float lit = me->down ? 14.0f : 55.0f;
+        const float lit = me->down ? 8.0f : 24.0f;
         scene.flashlights.push_back({math::transform_point(camera, {0.14f, -0.12f, -0.15f}),
                                      math::normalize(math::transform_direction(camera, {0.012f * s.hands.turn_x, 0, -1})), lit * (1.0f + 2.0f * s.own_flash)});
     }

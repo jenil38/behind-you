@@ -796,6 +796,9 @@ void on_top_of_containers(Kit& kit) {
 
 }  // namespace
 
+void shipping_container(Kit& kit, int box, int brand) { container(kit, box, brand); }
+void big_shed(Kit& kit, Vec3 base, Vec3 size, float turn, Rgb paint) { warehouse(kit, base, size, turn, paint); }
+
 render::LevelLook yard_look() {
     Kit kit(sim::levels()[0], 11);
     render::LevelLook& look = kit.look;

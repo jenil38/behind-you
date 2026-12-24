@@ -163,7 +163,7 @@ BodyMesh make_stalker(float coarse) {
         const float left = 1 - 0.94f * tar;
         return c * left;
     };
-    join(out.plain, flesh.mesh(0.0100f * coarse, Material::skin, {0.66f, 0.58f, 0.53f}));
+    join(out.plain, flesh.mesh(0.0100f * coarse, Material::skin, {0.96f, 0.84f, 0.77f}));
 
     MeshBuilder b;
     b.bone = head;
@@ -184,9 +184,9 @@ BodyMesh make_stalker(float coarse) {
     b.tint = {1.0f, 0.78f, 0.55f};
     b.material = Material::polymer;
     b.bone = head;
-    b.glowing(3.0f);
+    b.glowing(14.0f);
     for (const float s : sides) {
-        b.ball(j.head + Vec3{s * 0.031f, 0.064f, -0.090f}, {0.0058f, 0.0055f, 0.0050f}, 10);
+        b.ball(j.head + Vec3{s * 0.031f, 0.064f, -0.090f}, {0.0085f, 0.0080f, 0.0070f}, 10);
     }
     join(out.burning, b.take());
     return out;
@@ -277,7 +277,7 @@ BodyMesh make_crawler(float coarse) {
         return Rgb{ring + 1.1f * joint, ring + 0.45f * joint, ring + 0.30f * joint};
     };
     const Clay* all[] = {&flesh, &shell};
-    join(out.plain, flesh.mesh(0.0092f * coarse, Material::skin, {0.68f, 0.60f, 0.54f}, all));
+    join(out.plain, flesh.mesh(0.0092f * coarse, Material::skin, {0.98f, 0.80f, 0.70f}, all));
     join(out.plain, shell.mesh(0.0082f * std::min(coarse, 1.9f), Material::polymer, {0.075f, 0.050f, 0.042f}, all));
 
     MeshBuilder b;
@@ -295,7 +295,7 @@ BodyMesh make_crawler(float coarse) {
 
     b.bone = skull;
     b.tint = {1.0f, 0.62f, 0.36f};
-    b.glowing(3.0f);
+    b.glowing(14.0f);
     for (const float s : sides) {
         b.ball({s * 0.029f, 0.434f, -0.476f}, {0.0085f, 0.0080f, 0.0070f}, 10);
         b.ball({s * 0.050f, 0.462f, -0.462f}, {0.0055f, 0.0055f, 0.0050f}, 8);
@@ -404,8 +404,8 @@ BodyMesh make_warden(float coarse) {
     iron.relief = dents;
     shoulders.relief = dents;
     const Clay* all[] = {&flesh, &iron, &shoulders};
-    join(out.plain, flesh.mesh(0.0200f * coarse, Material::hide, {0.20f, 0.155f, 0.135f}, all));
-    join(out.plain, iron.mesh(0.0110f * coarse, Material::painted_metal, {0.17f, 0.155f, 0.140f}, all));
+    join(out.plain, flesh.mesh(0.0200f * coarse, Material::hide, {0.42f, 0.31f, 0.26f}, all));
+    join(out.plain, iron.mesh(0.0110f * coarse, Material::painted_metal, {0.27f, 0.25f, 0.23f}, all));
     join(out.plain, shoulders.mesh(0.0150f * coarse, Material::painted_metal, {0.24f, 0.19f, 0.13f}, all));
 
     MeshBuilder b;

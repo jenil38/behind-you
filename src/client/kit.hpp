@@ -110,5 +110,7 @@ void pallet(Kit& kit, Vec3 base, float turn);
 void wooden_crate(Kit& kit, int box);
 void concrete_barrier(Kit& kit, int box);
 void rubbish(Kit& kit, Vec3 low, Vec3 high, int count);  // small litter on the ground
+void shipping_container(Kit& kit, int box, int brand);
+void big_shed(Kit& kit, Vec3 base, Vec3 size, float turn, Rgb paint);  // for the distance
 
 }  // namespace client
