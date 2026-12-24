@@ -489,6 +489,7 @@ void Hud::banners(const Frame& f) {
             break;
         }
         case Phase::briefing: {
+            if (!f.in.playing) break;  // the menu is in the same place
             const float strength = ease(0.0f, 0.6f, phase_age_) * ease(0.0f, 0.8f, static_cast<float>(f.view.phase_ticks) / sim::ticks_per_second);
             draw.fade(0, 0, f.w * 0.80f, f.h, {0.008f, 0.010f, 0.010f, 0.88f * strength}, {0.008f, 0.010f, 0.010f, 0.0f});
             const float l = 120 * u;
