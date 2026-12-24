@@ -53,6 +53,35 @@ Mat4 rotation_y(float radians) {
     return out;
 }
 
+Mat4 rotation_z(float radians) {
+    Mat4 out = identity();
+    out.at(0, 0) = std::cos(radians);
+    out.at(0, 1) = -std::sin(radians);
+    out.at(1, 0) = std::sin(radians);
+    out.at(1, 1) = std::cos(radians);
+    return out;
+}
+
+Mat4 from_axes(Vec3 x, Vec3 y, Vec3 z, Vec3 origin) {
+    Mat4 out = translation(origin);
+    for (int row = 0; row < 3; ++row) {
+        out.at(row, 0) = x[row];
+        out.at(row, 1) = y[row];
+        out.at(row, 2) = z[row];
+    }
+    return out;
+}
+
+Mat4 inverse_rigid(const Mat4& m) {
+    Mat4 turn = identity();
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            turn.at(row, column) = m.at(column, row);
+        }
+    }
+    return turn * translation(Vec3{m.at(0, 3), m.at(1, 3), m.at(2, 3)} * -1.0f);
+}
+
 Mat4 view_matrix(Vec3 eye, float yaw, float pitch) {
     return rotation_x(-pitch) * rotation_y(-yaw) * translation(eye * -1.0f);
 }
@@ -65,6 +94,24 @@ Mat4 perspective(float vertical_fov, float aspect, float near_plane, float far_p
     out.at(2, 2) = (far_plane + near_plane) / (near_plane - far_plane);
     out.at(2, 3) = 2.0f * far_plane * near_plane / (near_plane - far_plane);
     out.at(3, 2) = -1.0f;  // w becomes the distance in front of the camera
+    return out;
+}
+
+Mat4 orthographic(float half_width, float half_height, float near_plane, float far_plane) {
+    Mat4 out;
+    out.at(0, 0) = 1.0f / half_width;
+    out.at(1, 1) = 1.0f / half_height;
+    out.at(2, 2) = 2.0f / (near_plane - far_plane);
+    out.at(2, 3) = (far_plane + near_plane) / (near_plane - far_plane);
+    out.at(3, 3) = 1.0f;
+    return out;
+}
+
+Vec3 transform_direction(const Mat4& m, Vec3 d) {
+    Vec3 out;
+    for (int row = 0; row < 3; ++row) {
+        out[row] = m.at(row, 0) * d.x + m.at(row, 1) * d.y + m.at(row, 2) * d.z;
+    }
     return out;
 }
 

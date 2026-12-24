@@ -2,6 +2,7 @@
 
 #include <deque>
 #include <optional>
+#include <vector>
 
 #include "sim/world.hpp"
 
@@ -16,12 +17,16 @@ public:
 
     void push(sim::Snapshot snapshot);
     void advance(double seconds);
-    // The world at the current display time. Empty before the first snapshot.
+    // The world at the current display time. Empty before the first snapshot. Its
+    // events are left out: they belong to moments, not to a blend of two.
     std::optional<sim::Snapshot> sample() const;
+    // Everything that has happened since the last call, up to the display time.
+    std::vector<sim::Event> take_events();
     void clear();
 
 private:
     std::deque<sim::Snapshot> snapshots_;
+    std::vector<sim::Event> events_;
     double display_tick_ = 0.0;
 };
 

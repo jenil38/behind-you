@@ -67,12 +67,6 @@ bool NetClient::handle(const net::Frame& frame) {
                 return true;
             }
             return false;
-        case net::MessageType::hit:
-            if (const auto hit = net::decode_hit(frame)) {
-                hits_.push_back(*hit);
-                return true;
-            }
-            return false;
         default:
             return false;
     }
@@ -96,6 +90,5 @@ std::string NetClient::name_of(sim::PlayerId id) const {
 }
 
 std::vector<sim::Snapshot> NetClient::take_snapshots() { return std::exchange(snapshots_, {}); }
-std::vector<sim::HitEvent> NetClient::take_hits() { return std::exchange(hits_, {}); }
 
 }  // namespace client

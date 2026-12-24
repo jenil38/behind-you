@@ -7,7 +7,7 @@
 namespace client {
 namespace {
 
-// Nobody runs this far in a few ticks: it was a respawn, so do not slide.
+// Nobody gets this far in a tick: it was a new level, so do not slide.
 constexpr float teleport_distance = 3.0f;
 constexpr double snap_error_ticks = 15.0;
 constexpr double correction_per_second = 2.0;
@@ -24,6 +24,7 @@ const State* find_id(const std::vector<State>& states, decltype(State::id) id) {
 void SnapshotBuffer::push(sim::Snapshot snapshot) {
     if (snapshots_.empty()) {
         display_tick_ = snapshot.tick - delay_ticks;
+        events_ = snapshot.events;
     } else if (snapshot.tick <= snapshots_.back().tick) {
         return;
     }
@@ -46,6 +47,8 @@ void SnapshotBuffer::advance(double seconds) {
 
     while (snapshots_.size() >= 2 && snapshots_[1].tick <= display_tick_) {
         snapshots_.pop_front();
+        const std::vector<sim::Event>& reached = snapshots_.front().events;
+        events_.insert(events_.end(), reached.begin(), reached.end());
     }
 }
 
@@ -53,32 +56,41 @@ std::optional<sim::Snapshot> SnapshotBuffer::sample() const {
     if (snapshots_.empty()) {
         return std::nullopt;
     }
-    const sim::Snapshot& from = snapshots_.front();
-    if (snapshots_.size() < 2 || display_tick_ <= from.tick) {
-        return from;
+    sim::Snapshot out = snapshots_.front();
+    out.events.clear();
+    if (snapshots_.size() < 2 || display_tick_ <= out.tick) {
+        return out;
     }
     const sim::Snapshot& to = snapshots_[1];
-    const auto t = static_cast<float>((display_tick_ - from.tick) / (to.tick - from.tick));
+    const auto t = static_cast<float>((display_tick_ - out.tick) / (to.tick - out.tick));
 
-    sim::Snapshot out = from;
-    for (sim::PlayerState& player : out.players) {
-        const auto* next = find_id(to.players, player.id);
-        if (!next || player.health == 0 || next->health == 0 ||
-            math::length(next->position - player.position) > teleport_distance) {
-            continue;
+    // Blends whatever is in both snapshots.
+    const auto blend = [t](auto& states, const auto& later) {
+        for (auto& state : states) {
+            const auto* next = find_id(later, state.id);
+            if (!next || math::length(next->position - state.position) > teleport_distance) {
+                continue;
+            }
+            state.position = math::lerp(state.position, next->position, t);
+            if constexpr (requires { state.yaw; }) {
+                state.yaw = math::lerp_angle(state.yaw, next->yaw, t);
+            }
+            if constexpr (requires { state.pitch; }) {
+                state.pitch = math::lerp_angle(state.pitch, next->pitch, t);
+            }
         }
-        player.position = math::lerp(player.position, next->position, t);
-        player.yaw = math::lerp_angle(player.yaw, next->yaw, t);
-        player.pitch = player.pitch + (next->pitch - player.pitch) * t;
-    }
-    for (sim::ProjectileState& projectile : out.projectiles) {
-        if (const auto* next = find_id(to.projectiles, projectile.id)) {
-            projectile.position = math::lerp(projectile.position, next->position, t);
-        }
-    }
+    };
+    blend(out.characters, to.characters);
+    blend(out.monsters, to.monsters);
+    blend(out.projectiles, to.projectiles);
     return out;
 }
 
-void SnapshotBuffer::clear() { snapshots_.clear(); }
+std::vector<sim::Event> SnapshotBuffer::take_events() { return std::exchange(events_, {}); }
+
+void SnapshotBuffer::clear() {
+    snapshots_.clear();
+    events_.clear();
+}
 
 }  // namespace client

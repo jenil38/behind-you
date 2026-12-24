@@ -10,7 +10,7 @@ namespace net {
 // or several may arrive together. Each message is therefore sent as a frame:
 //
 //   [length: u16] [type: u8] [payload: length - 1 bytes]
-inline constexpr std::size_t max_frame_length = 2048;
+inline constexpr std::size_t max_frame_length = 4096;
 
 struct Frame {
     std::uint8_t type = 0;

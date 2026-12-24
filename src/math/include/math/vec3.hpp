@@ -37,6 +37,8 @@ inline Vec3 normalize(Vec3 v) {
 }
 constexpr Vec3 lerp(Vec3 a, Vec3 b, float t) { return a + (b - a) * t; }
 
+constexpr Vec3 multiply(Vec3 a, Vec3 b) { return {a.x * b.x, a.y * b.y, a.z * b.z}; }
+
 inline constexpr float pi = 3.14159265358979f;
 
 // Wraps an angle to [-pi, pi].

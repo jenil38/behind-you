@@ -1,7 +1,14 @@
 #include "server/server.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <ostream>
+#include <thread>
+
+#define NOMINMAX
+#include <windows.h>
+// After windows.h
+#include <timeapi.h>
 
 namespace server {
 namespace {
@@ -13,6 +20,7 @@ constexpr std::uint64_t hello_timeout = 5 * second;
 constexpr std::uint64_t silence_timeout = 10 * second;
 constexpr std::uint64_t release_keys_after = second / 2;
 constexpr std::uint64_t reject_linger = 1 * second;
+constexpr std::size_t max_waiting_inputs = 4;
 
 // Names are shown on other people's screens and in the log, so keep only
 // ordinary printable characters.
@@ -33,13 +41,16 @@ std::string clean_name(const std::string& name) {
 }  // namespace
 
 Server::Server(const Config& config)
-    : listener_(config.port, config.loopback_only), log_(config.log) {}
+    : listener_(config.port, config.loopback_only),
+      log_(config.log),
+      world_(config.seed, config.first_level) {}
 
 void Server::tick() {
     ++now_;
     accept_clients();
     for (const auto& client : clients_) {
         read_from(*client);
+        apply_input(*client);
         check_timeouts(*client);
     }
     remove_dropped();
@@ -88,10 +99,23 @@ void Server::handle(Client& client, const net::Frame& frame) {
         return;
     }
     if (const auto input = net::decode_input(frame)) {
-        world_.set_input(client.id, *input);
+        client.inputs.push_back(*input);
     } else {
         client.drop_reason = "sent an invalid message";
     }
+}
+
+// Each tick uses up one input. Sending them faster therefore gains nothing, and an
+// uneven connection still moves its player evenly.
+void Server::apply_input(Client& client) {
+    if (client.id == sim::no_player || client.inputs.empty()) {
+        return;  // then the last one goes on
+    }
+    // After a hiccup many arrive at once. Skip the old ones, but not their presses.
+    do {
+        world_.set_input(client.id, client.inputs.front());
+        client.inputs.pop_front();
+    } while (client.inputs.size() >= max_waiting_inputs);
 }
 
 void Server::join(Client& client, const net::Hello& hello) {
@@ -137,12 +161,7 @@ void Server::check_timeouts(Client& client) {
         client.drop_reason = "timed out";
     } else if (silent == release_keys_after) {
         // Their connection stalled: stop them instead of running on blindly.
-        const auto snapshot = world_.snapshot();
-        for (const sim::PlayerState& player : snapshot.players) {
-            if (player.id == client.id) {
-                world_.set_input(client.id, {0, player.yaw, player.pitch});
-            }
-        }
+        world_.release_buttons(client.id);
     }
 }
 
@@ -157,13 +176,12 @@ void Server::broadcast() {
         }
         send_to_players(net::encode(roster));
     }
-    for (const sim::HitEvent& event : world_.take_events()) {
-        send_to_players(net::encode(event));
-    }
-    send_to_players(net::encode(world_.snapshot()));
     for (const auto& client : clients_) {
-        if (client->id != sim::no_player && !client->connection.flush() &&
-            client->drop_reason.empty()) {
+        if (client->id == sim::no_player) {
+            continue;
+        }
+        client->connection.queue(net::encode(world_.view_for(client->id)));
+        if (!client->connection.flush() && client->drop_reason.empty()) {
             client->drop_reason = "stopped receiving";
         }
     }
@@ -197,6 +215,28 @@ void Server::log(const std::string& line) {
     if (log_) {
         *log_ << line << std::endl;
     }
+}
+
+void run(Server& server, const std::atomic<bool>& running) {
+    // Windows sleeps in steps of about 16 ms unless asked for finer ones.
+    timeBeginPeriod(1);
+    using clock = std::chrono::steady_clock;
+    constexpr auto tick_length =
+        std::chrono::duration_cast<clock::duration>(std::chrono::seconds(1)) /
+        sim::ticks_per_second;
+    constexpr auto max_lag = std::chrono::milliseconds(250);
+    auto next = clock::now();
+    while (running) {
+        server.tick();
+        // Counting from the planned time, not from now, keeps the average exact.
+        next += tick_length;
+        const auto now = clock::now();
+        if (now - next > max_lag) {
+            next = now;  // e.g. the PC slept: skip the gap, don't fast-forward
+        }
+        std::this_thread::sleep_until(next);
+    }
+    timeEndPeriod(1);
 }
 
 }  // namespace server

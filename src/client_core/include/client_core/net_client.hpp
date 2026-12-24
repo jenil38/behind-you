@@ -28,7 +28,6 @@ public:
     std::string name_of(sim::PlayerId id) const;
 
     std::vector<sim::Snapshot> take_snapshots();
-    std::vector<sim::HitEvent> take_hits();
 
 private:
     bool handle(const net::Frame& frame);
@@ -40,7 +39,6 @@ private:
     sim::PlayerId player_id_ = sim::no_player;
     net::Roster roster_;
     std::vector<sim::Snapshot> snapshots_;
-    std::vector<sim::HitEvent> hits_;
 };
 
 }  // namespace client

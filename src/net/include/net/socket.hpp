@@ -45,6 +45,9 @@ private:
     std::uintptr_t handle_;
 };
 
+// This computer's address on the local network. Empty without one.
+std::string local_address();
+
 class Listener {
 public:
     // Port 0 picks a free one. Throws NetError if the port is taken.

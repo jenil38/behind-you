@@ -120,6 +120,29 @@ IoResult Socket::receive(std::span<std::uint8_t> buffer) {
 
 void Socket::finish_sending() { shutdown(handle_, SD_SEND); }
 
+std::string local_address() {
+    ensure_winsock();
+    // "Connecting" with UDP sends nothing. It only makes Windows choose the network
+    // it would use, and with it the address others can answer to.
+    const SOCKET handle = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (handle == INVALID_SOCKET) {
+        return {};
+    }
+    sockaddr_in outside{};
+    outside.sin_family = AF_INET;
+    outside.sin_port = htons(9);
+    inet_pton(AF_INET, "192.0.2.1", &outside.sin_addr);  // reserved for examples, never a real computer
+    sockaddr_in own{};
+    int length = sizeof(own);
+    char text[INET_ADDRSTRLEN] = {};
+    if (::connect(handle, reinterpret_cast<const sockaddr*>(&outside), sizeof(outside)) == 0 &&
+        getsockname(handle, reinterpret_cast<sockaddr*>(&own), &length) == 0) {
+        inet_ntop(AF_INET, &own.sin_addr, text, sizeof(text));
+    }
+    closesocket(handle);
+    return text;
+}
+
 Listener::Listener(std::uint16_t port, bool loopback_only) {
     ensure_winsock();
     const SOCKET handle = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
