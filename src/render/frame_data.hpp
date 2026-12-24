@@ -34,6 +34,7 @@ struct FrameData {
     math::Mat4 view_projection;
     math::Mat4 from_clip;
     math::Mat4 sun_matrix;
+    math::Mat4 mirror_matrix;
     Vec4 eye;
     Vec4 sun_direction;
     Vec4 sun_color;

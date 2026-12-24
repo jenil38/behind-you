@@ -44,7 +44,8 @@ void main() {
     vec3 silt = mix(vec3(0.016, 0.019, 0.014), vec3(0.085, 0.078, 0.055), scum);
     vec3 result = silt / PI * light;
 
-    vec2 screen = gl_FragCoord.xy * target.zw + vec2(n.x, n.z * 1.5) * vec2(0.20, 0.34) / (1.0 + away * 0.10);
+    vec4 at = mirror_matrix * vec4(world, 1.0);
+    vec2 screen = at.xy / at.w * 0.5 + 0.5 + vec2(n.x, n.z * 1.5) * vec2(0.20, 0.34) / (1.0 + away * 0.10);
     vec3 image = textureLod(mirror_image, clamp(screen, 0.002, 0.985) * mirror_point.w, 0.6 + min(away * 0.05, 1.5)).rgb;
     float bounce = 0.022 + 0.978 * pow(1.0 - s.nv, 5.0);
     result += image * bounce * (1.0 - 0.7 * scum);

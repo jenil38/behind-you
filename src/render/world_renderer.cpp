@@ -434,17 +434,30 @@ struct WorldRenderer::Impl {
         draw_moving(scene, scene.instances, moving, Which::shadow, nullptr, false);
     }
 
+    std::array<Mat4, max_spots> spot_clips{};
+    std::size_t spots_drawn = 0;
+    Mat4 mirror_clip;
+    float mirror_used = 1.0f;
+
     void draw_spot_shadows(const Scene& scene, FrameData& frame) {
         const std::size_t count = std::min(scene.flashlights.size(), max_spots);
         frame.counts[0] = static_cast<std::int32_t>(count);
+        // The player's own light is redrawn in every frame, the others in every second one.
+        const bool all = count != spots_drawn || !has_past || frame_number % 2 == 1;
+        spots_drawn = count;
         glBindFramebuffer(GL_FRAMEBUFFER, shadow_target);
         glDrawBuffer(GL_NONE);
         glViewport(0, 0, settings.spot_size, settings.spot_size);
         for (std::size_t i = 0; i < count; ++i) {
             const Flashlight& light = scene.flashlights[i];
             constexpr float reach = 34.0f;
-            const Mat4 clip = math::perspective(1.12f, 1.0f, 0.12f, reach) * facing(light.direction, light.position);
+            const bool again = all || i == 0;
+            const Mat4 clip = again ? math::perspective(1.12f, 1.0f, 0.12f, reach) * facing(light.direction, light.position) : spot_clips[i];
+            spot_clips[i] = clip;
             frame.spots[i] = {pack(light.position, reach), pack(light.direction, light.power), to_texture() * clip};
+            if (!again) {
+                continue;
+            }
             glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, spot_maps, 0, static_cast<GLint>(i));
             glClear(GL_DEPTH_BUFFER_BIT);
             const Shader& still = shared.depth(false);
@@ -501,7 +514,8 @@ struct WorldRenderer::Impl {
         const float share = scale / settings.most_pixels;
         const Size used{std::max(static_cast<int>(static_cast<float>(whole.width) * share), 8),
                         std::max(static_cast<int>(static_cast<float>(whole.height) * share), 8)};
-        frame.mirror_point.w = static_cast<float>(used.width) / static_cast<float>(whole.width);
+        mirror_used = static_cast<float>(used.width) / static_cast<float>(whole.width);
+        mirror_clip = lens * view;
         // Everything turned upside down at the water, seen by an eye below it.
         const float height = std::max(level->look.water, 0.0f);
         const Mat4 flip = math::translation({0, 2 * height, 0}) * math::scaling({1, -1, 1});
@@ -721,7 +735,13 @@ void WorldRenderer::Impl::draw(const Scene& scene, Size screen) {
     SurfaceKind kind = level->surface_kind();
     const bool mirrors = kind.flooded || kind.wet;
     if (mirrors) {
-        draw_mirror(scene, frame, lens, view);
+        // Every second frame, when the shadows of the other flashlights are not redrawn.
+        if (!has_past || frame_number % 2 == 0) {
+            draw_mirror(scene, frame, lens, view);
+        }
+        frame.mirror_matrix = mirror_clip;
+        frame.mirror_point.w = mirror_used;
+        bind(unit_mirror_image, GL_TEXTURE_2D, targets->mirror);
         kind.mirror = kind.wet;
     }
 

@@ -175,8 +175,17 @@ void main() {
     }
 #ifdef MIRROR
     if (n0.y > 0.6 && world.y < 0.04 && roughness < 0.62) {
-        vec2 screen = gl_FragCoord.xy * target.zw + vec2(n.x, n.z) * vec2(0.055, 0.10);
-        vec3 image = textureLod(mirror_image, clamp(screen, 0.002, 0.985) * mirror_point.w, clamp(roughness * 9.0, 0.0, 5.0)).rgb;
+        vec4 at = mirror_matrix * vec4(world, 1.0);
+        vec2 screen = at.xy / at.w * 0.5 + 0.5 + vec2(n.x, n.z) * vec2(0.055, 0.10);
+        // Uneven wet ground draws lamps out into long streaks.
+        float stretch = 0.006 + 0.16 * roughness;
+        float level = clamp(roughness * 9.0, 0.5, 5.0);
+        vec3 image = vec3(0.0);
+        for (int i = 0; i < 4; ++i) {
+            vec2 tap = screen + vec2(0.0, (float(i) - 1.5 + dither_now(gl_FragCoord.xy) - 0.5) * stretch);
+            image += textureLod(mirror_image, clamp(tap, 0.002, 0.985) * mirror_point.w, level).rgb;
+        }
+        image *= 0.25;
         seen = mix(image, seen, smoothstep(0.42, 0.62, roughness));
     }
 #endif
@@ -205,6 +214,9 @@ void main() {
         result = mix(result, vec3(0.0), 0.5) + base * level * level * 60.0 * power;
     }
     result += instance_glow * (0.4 + 0.6 * paint.rgb);
+#ifdef MIRRORED
+    result = min(result, vec3(14.0));  // or a lamp would be a hard white spot, however faint the mirror
+#endif
     // One invalid number here would grow into a black square in the glow around lights.
     if (!(dot(result, vec3(1.0)) < 1e5)) result = vec3(0.0);
 #if defined(PRINT)

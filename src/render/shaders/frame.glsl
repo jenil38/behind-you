@@ -8,6 +8,7 @@ layout(std140, binding = 0) uniform Frame {
     mat4 view_projection;
     mat4 from_clip;        // the way back, to world space
     mat4 sun_matrix;       // from the world to the sun's shadow map
+    mat4 mirror_matrix;    // from the world to the mirror image, which may be a frame old
     vec4 eye;              // w: seconds
     vec4 sun_direction;    // towards it; w: 1 if it shines
     vec4 sun_color;
