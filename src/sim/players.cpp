@@ -28,6 +28,9 @@ constexpr int warn_interval = ticks_per_second * 3 / 4;
 constexpr float warn_range = 45.0f;
 constexpr float warn_cone = 0.965f;  // cosine of about 15 degrees
 
+constexpr int ping_interval = ticks_per_second * 3 / 2;
+constexpr float ping_range = 90.0f;
+
 constexpr float revive_reach = 1.8f;
 constexpr float revive_seconds = 2.5f;
 constexpr int revived_health = 50;
@@ -242,6 +245,7 @@ void World::move_projectiles(float dt) {
 void World::call_warnings() {
     registry_.each<Player, Position>([&](ecs::Entity, Player& player, const Position& position) {
         player.warn_cooldown = std::max(0, player.warn_cooldown - 1);
+        player.ping_cooldown = std::max(0, player.ping_cooldown - 1);
         if (!player.pressed(button_warn) || player.warn_cooldown > 0 || !hunting()) {
             return;
         }
@@ -270,6 +274,22 @@ void World::call_warnings() {
             player.warn_cooldown = warn_interval;
             ++player.warnings;
             emit(EventKind::warning, player.id, where, spotted->target);
+            return;
+        }
+        // Nothing to warn of: mark the place looked at, for everybody. Monsters are left
+        // out on purpose, or a ping would tell players where their own hunter stands.
+        if (player.ping_cooldown > 0) {
+            return;
+        }
+        float nearest = 2.0f;
+        for (const LevelBox& solid : level().boxes) {
+            if (const auto t = segment_hit(eye, look * ping_range, solid.box)) {
+                nearest = std::min(nearest, *t);
+            }
+        }
+        if (nearest <= 1.0f) {  // not the sky
+            player.ping_cooldown = ping_interval;
+            emit(EventKind::ping, player.id, eye + look * (ping_range * nearest));
         }
     });
 }

@@ -32,7 +32,7 @@ cmake --build build --config Release --parallel
 |---|---|
 | W A S D, Space | Move, jump |
 | Mouse, left button | Aim, fire |
-| Right button or F | Warn whoever the monster you point at is hunting |
+| Right button or F | Warn whoever the monster you point at is hunting. Anywhere else: mark the place for everybody |
 | R | Reload, or put down what you carry |
 | Tab | Map of the arena, and how everybody is doing |
 | Esc | Menu (the game goes on) |

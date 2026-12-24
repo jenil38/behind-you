@@ -145,6 +145,8 @@ struct Hud::Frame {
     std::string name(sim::PlayerId id) const { return upper(in.name_of(id)); }
 };
 
+constexpr float ping_seconds = 6.0f;
+
 void Hud::notice(const Input& in) {
     const sim::Snapshot& view = in.view;
     time_ += in.seconds;
@@ -154,6 +156,7 @@ void Hud::notice(const Input& in) {
         phase_age_ = 0.0f;
         if (phase_ == Phase::briefing) {
             alarms_.clear();
+            pings_.clear();
             lines_.clear();
         }
     }
@@ -162,6 +165,8 @@ void Hud::notice(const Input& in) {
     warned_ = std::max(0.0f, warned_ - in.seconds);
     for (Alarm& alarm : alarms_) alarm.age += in.seconds;
     std::erase_if(alarms_, [](const Alarm& a) { return a.age > 2.8f; });
+    for (Alarm& ping : pings_) ping.age += in.seconds;
+    std::erase_if(pings_, [](const Alarm& p) { return p.age > ping_seconds; });
     for (Line& line : lines_) line.age += in.seconds;
     while (!lines_.empty() && (lines_.front().age > 6.0f || lines_.size() > 6)) lines_.pop_front();
 
@@ -169,6 +174,10 @@ void Hud::notice(const Input& in) {
     for (const sim::Event& event : in.events) {
         if (event.kind == sim::EventKind::wound && event.who == in.me) {
             hit_ = 0.16f;
+        }
+        if (event.kind == sim::EventKind::ping) {
+            std::erase_if(pings_, [&](const Alarm& p) { return p.from == event.who; });
+            pings_.push_back({event.position, event.who, 0.0f});
         }
         if (event.kind == sim::EventKind::warning && event.who != in.me) {
             // A second shout about the same monster only moves the marker.
@@ -207,11 +216,16 @@ void Hud::markers(const Frame& f) {
     const float u = f.u;
     Overlay& draw = f.draw;
     std::vector<std::pair<float, float>> taken;
+    for (const Alarm& ping : pings_) {  // everything else makes way for these
+        const Frame::Spot at = f.at_edge(f.find(ping.position + Vec3{0, 0.25f, 0}));
+        taken.emplace_back(at.x, at.y - 20 * u);
+        taken.emplace_back(at.x, at.y + 45 * u);
+    }
     const auto point_at = [&](Vec3 where, Color color, const std::string& label, float progress = 0.0f) {
         Frame::Spot s = f.at_edge(f.find(where));
         // Two in the same direction stand above each other.
         for (int tries = 0; tries < 5; ++tries) {
-            if (std::none_of(taken.begin(), taken.end(), [&](const auto& t) { return std::abs(t.first - s.x) < 84 * u && std::abs(t.second - s.y) < 66 * u; })) break;
+            if (std::none_of(taken.begin(), taken.end(), [&](const auto& t) { return std::abs(t.first - s.x) < 100 * u && std::abs(t.second - s.y) < 66 * u; })) break;
             s.y -= 68 * u;
         }
         taken.emplace_back(s.x, s.y);
@@ -229,6 +243,27 @@ void Hud::markers(const Frame& f) {
         draw.text(s.x, s.y + 21 * u, 22 * u, label, color, Align::center);
         draw.text(s.x, s.y + 42 * u, 19 * u, metres(s.distance), faded(white, color.a), Align::center);
     };
+
+    // Places that teammates marked. Out of view they wait at the edge, where to turn to.
+    for (const Alarm& ping : pings_) {
+        const Color color = ink::of_player(ping.from);
+        const float strength = 1.0f - ease(ping_seconds - 1.0f, ping_seconds, ping.age);
+        const Frame::Spot s = f.at_edge(f.find(ping.position + Vec3{0, 0.25f, 0}));
+        const float drop = 26 * u * std::exp(-ping.age * 9.0f);  // it falls into place
+        const float wave = std::fmod(ping.age, 1.2f) / 1.2f;
+        const float y = s.y - drop;
+        draw.arc(s.x, s.y, (22 + 30 * wave) * u, 4 * u, faded(color, strength * (1.0f - wave)));
+        draw.diamond(s.x, y, 25 * u, {0, 0, 0, 0.75f * strength});
+        draw.diamond(s.x, y, 20 * u, faded(color, strength));
+        draw.rectangle(s.x - 2.5f * u, y - 10 * u, 5 * u, 12 * u, {0.05f, 0.06f, 0.06f, strength}, 2 * u);
+        draw.rectangle(s.x - 2.5f * u, y + 5 * u, 5 * u, 5 * u, {0.05f, 0.06f, 0.06f, strength}, 2 * u);
+        const std::string words = "DANGER  " + metres(s.distance);
+        const std::string who = ping.from == f.in.me ? "YOU" : f.name(ping.from);
+        const float width = std::max(draw.text_width(24 * u, words), draw.text_width(20 * u, who)) + 22 * u;
+        panel(draw, s.x - width / 2, s.y + 30 * u, width, 52 * u, u, 0.68f * strength);
+        draw.text(s.x, s.y + 31 * u, 24 * u, words, faded(white, strength), Align::center);
+        draw.text(s.x, s.y + 56 * u, 20 * u, who, faded(color, strength), Align::center);
+    }
 
     // Names over heads. A mimic wears the name of whoever it copies.
     for (const Label& label : f.in.stage.labels()) {
@@ -436,6 +471,14 @@ void Hud::map_marks(const Frame& f, const Plan& plan, float size) const {
         const float r = (m.kind == sim::MonsterKind::warden ? 10 : 6.5f) * u;
         draw.rectangle(x - r - 2 * u, y - r - 2 * u, 2 * r + 4 * u, 2 * r + 4 * u, ink::of_player(m.target), r + 2 * u);
         draw.rectangle(x - r, y - r, 2 * r, 2 * r, red, r);
+    }
+    for (const Alarm& ping : pings_) {
+        const auto [x, y] = inside(ping.position);
+        const Color color = ink::of_player(ping.from);
+        const float wave = std::fmod(ping.age, 1.2f) / 1.2f;
+        draw.arc(x, y, (8 + 14 * wave) * u, 3 * u, faded(color, 1.0f - wave));
+        draw.diamond(x, y, 10 * u, {0, 0, 0, 0.8f});
+        draw.diamond(x, y, 7 * u, color);
     }
     for (const Alarm& alarm : alarms_) {
         const auto [x, y] = inside(alarm.position);
@@ -670,7 +713,7 @@ void Hud::banners(const Frame& f) {
                 y += 50 * u;
             }
             if (f.view.level == 0) {
-                write(draw, l, y + 26 * u, 25 * u, "WASD move     SPACE jump     LEFT MOUSE fire     RIGHT MOUSE or F warn     R reload", faded(dim, strength));
+                write(draw, l, y + 26 * u, 25 * u, "WASD move     SPACE jump     LEFT MOUSE fire     RIGHT MOUSE or F warn, or mark a place     R reload", faded(dim, strength));
             }
             if (!f.in.invitation.empty()) write(draw, l, y + 66 * u, 25 * u, f.in.invitation, faded(amber, strength));
             if (left <= 3) write(draw, f.w - 120 * u, f.h * 0.40f, 150 * u, std::to_string(left), faded(white, 0.8f), Align::right);

@@ -134,6 +134,7 @@ enum class EventKind : std::uint8_t {
     roar,       // the boss picked someone else
     lightning,
     job_step,   // part of the job is done
+    ping,       // a teammate marks this place
 };
 struct Event {
     EventKind kind = EventKind::shot;

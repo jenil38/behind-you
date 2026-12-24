@@ -37,6 +37,7 @@ struct Player {
     int ammo = magazine_size;
     int reload_ticks = 0;
     int warn_cooldown = 0;
+    int ping_cooldown = 0;
     int pickup_delay = 0;
     int kills = 0;
     int warnings = 0;

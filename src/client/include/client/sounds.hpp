@@ -19,6 +19,7 @@ enum class Sound : std::uint8_t {
     heartbeat,
     warning,       // someone shouts at you
     warned,        // you shouted
+    ping,          // a place was marked
     struck,
     stalker_attack,
     crawler_attack,

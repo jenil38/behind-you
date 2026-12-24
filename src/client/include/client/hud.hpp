@@ -74,6 +74,7 @@ private:
     static void team_table(const Frame& f, float y);
 
     std::vector<Alarm> alarms_;
+    std::vector<Alarm> pings_;  // places that were marked, one for each player
     std::deque<Line> lines_;
     std::vector<sim::PlayerStatus> team_;
     sim::Phase phase_ = sim::Phase::waiting;

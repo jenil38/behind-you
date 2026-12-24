@@ -1,5 +1,7 @@
 #include <doctest.h>
 
+#include <optional>
+
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -439,6 +441,45 @@ TEST_CASE("A warning reaches only the player in danger, and needs a clear view")
     Access::position(world, stalker) = {-16, 0.9f, 10};  // in the pump room
     warn(2);
     CHECK(status_of(world, 2).warnings == 1);
+}
+
+TEST_CASE("Without a monster to warn of, the same button marks a place for everybody") {
+    World world = playing(3, 1);
+    Access::put(world, 1, hall);
+    Access::put(world, 2, hall + Vec3{0, 0, 2});
+    Access::put(world, 3, hall + Vec3{-2, 0, 2});
+    const auto press = [&](float yaw, float pitch) {
+        world.set_input(1, {0, yaw, pitch});
+        world.step();
+        world.set_input(1, {button_warn, yaw, pitch});
+        world.step();
+    };
+    const auto ping_seen_by = [&](PlayerId who) -> std::optional<Vec3> {
+        for (const Event& e : world.view_for(who).events) {
+            if (e.kind == EventKind::ping && e.who == 1) return e.position;
+        }
+        return std::nullopt;
+    };
+    press(0.0f, -0.6f);
+    const auto marked = ping_seen_by(1);
+    REQUIRE(marked);
+    CHECK(marked->y == doctest::Approx(0.0f).epsilon(0.01));  // the floor in front
+    CHECK(ping_seen_by(2));
+    CHECK(ping_seen_by(3));
+    CHECK(status_of(world, 1).warnings == 0);
+
+    press(0.0f, -0.6f);
+    CHECK(!ping_seen_by(2));  // not that often
+    run(world, 1.6f);
+
+    // Your own hunter in the line of sight changes nothing, so it cannot be found this way.
+    const ecs::Entity stalker = Access::monster(world, MonsterKind::stalker, hall + Vec3{0, 0, -1.5f}, 1);
+    Access::freeze(world, stalker);
+    press(0.0f, -0.6f);
+    const auto again = ping_seen_by(2);
+    REQUIRE(again);
+    CHECK(math::length(*again - *marked) < 0.05f);
+    CHECK(events_of(world.view_for(2), EventKind::warning) == 0);
 }
 
 TEST_CASE("A stalker comes from behind, strikes and then turns to someone else") {

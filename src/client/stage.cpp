@@ -829,6 +829,12 @@ struct Stage::Impl {
                 bolt(event.position);
                 break;
             }
+            case sim::EventKind::ping: {
+                // From its direction, but close enough to be heard wherever it is.
+                const Vec3 to = event.position - scene.camera.position;
+                play(Sound::ping, scene.camera.position + math::normalize(to) * std::min(math::length(to), 2.5f));
+                break;
+            }
             case sim::EventKind::job_step:
                 play(Sound::job_step, event.position, 1.2f, 0.02f);
                 break;

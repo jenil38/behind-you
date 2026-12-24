@@ -847,6 +847,12 @@ SoundBank make_sounds() {
         make(bank, Sound::heartbeat, 1, 0.50f, 3, heart);
         make(bank, Sound::warning, 3, 0.55f, 6, shout);
         make(bank, Sound::warned, 2, 0.30f, 6, shout);
+        make(bank, Sound::ping, 1, 0.45f, 6, [](Maker& m) {
+            Wave w(samples(0.9f));
+            m.ring(w, 0, {1046.5f, 2093}, 0.10f, 0.8f);
+            m.ring(w, 0.13f, {1396.9f, 2793.8f}, 0.13f, 1.0f);
+            return w;
+        });
         make(bank, Sound::struck, 3, 0.85f, 3, struck);
         make(bank, Sound::stalker_attack, 3, 0.80f, 6, screech);
         make(bank, Sound::crawler_attack, 3, 0.75f, 6, chatter);
