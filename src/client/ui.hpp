@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <string_view>
 
 #include "render/overlay.hpp"
@@ -28,7 +29,9 @@ public:
     void end();
 
     // Back to the first row, for a new page.
-    void reset() { chosen_ = 0; }
+    void reset() { chosen_ = heard_ = 0; }
+    // True once after another row was chosen or something was pressed.
+    bool touched() { return std::exchange(touched_, false); }
     float y() const { return y_; }
 
 private:
@@ -48,6 +51,8 @@ private:
     float unit_ = 1.0f;
     int index_ = 0;
     int chosen_ = 0;
+    int heard_ = 0;
+    bool touched_ = false;
     bool dragging_ = false;
     std::string note_;
     std::string typed_;

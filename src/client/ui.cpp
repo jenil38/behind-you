@@ -113,6 +113,9 @@ bool Ui::field(std::string_view label, std::string& text, std::size_t most, std:
 }
 
 void Ui::end() {
+    touched_ |= chosen_ != heard_ || window_.key_pressed(Key::enter) || window_.key_pressed(Key::left) || window_.key_pressed(Key::right) ||
+                (window_.left_mouse_pressed() && cursor_.x < x_ + width_);
+    heard_ = chosen_;
     if (index_ > 0) {
         if (window_.key_pressed(Key::down)) chosen_ = (chosen_ + 1) % index_;
         if (window_.key_pressed(Key::up)) chosen_ = (chosen_ + index_ - 1) % index_;

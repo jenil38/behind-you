@@ -111,6 +111,16 @@ target_include_directories(render PUBLIC src/render/include
     PRIVATE src/render ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(render PUBLIC math PRIVATE arena_options glad glfw winmm gdi32 dwmapi)
 
+# Mixes sounds by where they are, and hands them to the sound card.
+add_library(audio STATIC src/audio/mixer.cpp src/audio/output.cpp)
+target_include_directories(audio PUBLIC src/audio/include)
+target_link_libraries(audio PUBLIC math PRIVATE arena_options ole32 avrt)
+
+# Every sound in the game, calculated when it starts.
+add_library(sound_bank STATIC src/client/sound_bank.cpp)
+target_include_directories(sound_bank PUBLIC src/client/include)
+target_link_libraries(sound_bank PUBLIC audio PRIVATE arena_options)
+
 # How each level looks: shapes, materials, lamps and signs around the boxes of the rules.
 add_library(level_looks STATIC
     src/client/kit.cpp
@@ -144,8 +154,9 @@ add_executable(client
     src/client/main.cpp
     src/client/session.cpp
     src/client/settings.cpp
+    src/client/speaker.cpp
     src/client/ui.cpp)
-target_link_libraries(client PRIVATE arena_options game_view host_core)
+target_link_libraries(client PRIVATE arena_options game_view host_core sound_bank)
 
 add_executable(server src/server/main.cpp)
 target_link_libraries(server PRIVATE arena_options server_core)

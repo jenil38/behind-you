@@ -163,6 +163,23 @@ TEST_CASE("Players walk at one speed in every direction and stop at walls") {
     CHECK(position_of(world, 1).x == doctest::Approx(-28 + player_half.x).epsilon(0.001));
 }
 
+TEST_CASE("Players who stand in each other move apart, gently and without entering walls") {
+    World w(1, 0);
+    const PlayerId a = *w.add_player();
+    const PlayerId b = *w.add_player();
+    Access::begin(w, 0);
+    Access::put(w, a, {-25, 0, 0});
+    Access::put(w, b, {-24.9f, 0, 0});
+    const auto gap = [&] { return math::length(Access::position(w, Access::player(w, a)) - Access::position(w, Access::player(w, b))); };
+    const float before = gap();
+    w.step();
+    CHECK(gap() > before);
+    CHECK(gap() < before + 0.2f);
+    for (int i = 0; i < 60; ++i) w.step();
+    CHECK(gap() > 0.6f);
+    CHECK(gap() < 1.0f);
+}
+
 TEST_CASE("Low edges are stepped onto, higher ones need a jump, containers are out of reach") {
     World world = playing(2, 1);
     // The open train carriage: its floor is 0.36 m up, behind the gap at x = -7.

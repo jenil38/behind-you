@@ -18,4 +18,11 @@ add_executable(server_tests main.cpp server_tests.cpp)
 target_link_libraries(server_tests PRIVATE arena_options doctest server_core bot_core host_core)
 add_test(NAME server COMMAND server_tests)
 
-# TODO render tests
+add_executable(audio_tests main.cpp audio_tests.cpp)
+target_link_libraries(audio_tests PRIVATE arena_options doctest sound_bank)
+add_test(NAME audio COMMAND audio_tests)
+
+# Needs a GPU driver. Uses a hidden window.
+add_executable(render_tests main.cpp render_tests.cpp)
+target_link_libraries(render_tests PRIVATE arena_options doctest game_view glad)
+add_test(NAME render COMMAND render_tests)

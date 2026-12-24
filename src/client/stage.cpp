@@ -107,6 +107,7 @@ struct Beast {
     float glow = 0.0f;
     float flinch = 0.0f;
     float smoke = 0.0f;
+    float breath = 0.6f;  // seconds until it is heard again
     float tone = 1.0f;
     Vec3 up{0, 1, 0};
     Vec3 ahead{0, 0, -1};
@@ -197,6 +198,7 @@ struct Stage::Impl {
     float struck_strength = 0.0f;
     float dread = 0.0f;
     float beat = 0.0f;
+    std::uint8_t warnings = 255;  // shouted so far
     bool trigger_was_down = false;
 
     // The place.
@@ -541,6 +543,11 @@ struct Stage::Impl {
         const bool visible = !state.shadow_only;
         const Rgb tint = Rgb{1, 1, 1} * (beast.tone * (1.0f + 0.8f * beast.flinch));
         body(bodies[1 + static_cast<std::size_t>(state.kind)], bones, player_color(state.target) * 0.6f, tint, beast.glow, visible, visible);
+        beast.breath -= seconds;
+        if (beast.breath <= 0.0f && !dying && state.kind != MonsterKind::warden) {
+            beast.breath = between(2.1f, 3.4f);
+            play(Sound::breath, state.position + Vec3{0, half * 0.7f, 0}, 1.0f, 0.12f);
+        }
         if (!visible) {
             return;
         }
@@ -1124,6 +1131,12 @@ struct Stage::Impl {
         hurt = towards(hurt, 0.0f, 1.6f, seconds);
         struck_strength = towards(struck_strength, 0.0f, 1.4f, seconds);
         const bool is_down = status && status->down;
+        if (status) {
+            if (status->warnings > warnings) {
+                play_here(Sound::warned);
+            }
+            warnings = status->warnings;
+        }
         const float weak = status && !is_down ? std::clamp(1.0f - static_cast<float>(status->health) / 45.0f, 0.0f, 1.0f) : 0.0f;
         const float fear = view.phase == sim::Phase::playing || view.phase == sim::Phase::boss || view.phase == sim::Phase::leaving
                                ? static_cast<float>(view.pulse) / 255.0f : 0.0f;
@@ -1134,6 +1147,10 @@ struct Stage::Impl {
             beat = 0.0f;
             if (dread > 0.06f) {
                 play_here(Sound::heartbeat, 0.25f + 0.85f * dread, 0.95f + 0.1f * dread);
+            }
+            // The server does not say where your own hunter is. But you can hear that it is.
+            if (dread > 0.5f && between(0, 1) < 0.30f) {
+                play_here(Sound::breath, 0.8f * dread, between(0.9f, 1.05f), 0.3f);
             }
         }
         scene.dread = dread * (0.75f + 0.25f * std::exp(-beat * 5.0f));

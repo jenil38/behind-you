@@ -28,6 +28,7 @@ enum class Sound : std::uint8_t {
     warden_smash,
     roar,
     monster_dies,
+    breath,        // of a monster
     vanish,        // it has chosen you
     drip,
     thunder,

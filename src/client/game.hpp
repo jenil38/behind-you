@@ -14,6 +14,7 @@
 #include "render/world_renderer.hpp"
 #include "session.hpp"
 #include "settings.hpp"
+#include "speaker.hpp"
 #include "ui.hpp"
 
 namespace client {
@@ -64,6 +65,8 @@ private:
     Ui ui_;
     std::future<ModelsPtr> shaping_;
     ModelsPtr models_;
+    std::future<SoundBank> recording_;
+    std::unique_ptr<Speaker> speaker_;
     std::unique_ptr<render::WorldRenderer> renderer_;
     LevelLoader levels_;
     std::unique_ptr<Stage> stage_;
@@ -82,6 +85,7 @@ private:
     std::size_t frames_ = 0;
     int pictures_ = 0;
     double backdrop_time_ = 0.0;
+    int heard_level_ = -1;  // the place that sounds, or -1 while nothing is shown
 };
 
 }  // namespace client

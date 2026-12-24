@@ -55,6 +55,7 @@ Game::Game(const Launch& launch)
         window_.set_fullscreen(true);
     }
     shaping_ = std::async(std::launch::async, make_models);
+    recording_ = std::async(std::launch::async, make_sounds);
     levels_.prepare(launch.solo ? level_ : 0);
 }
 
@@ -85,6 +86,7 @@ void Game::run() {
         // Starting the renderer takes a moment; let the title appear first.
         if (!renderer_ && ++frames > 2 && shaping_.valid() && shaping_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             models_ = shaping_.get();
+            speaker_ = std::make_unique<Speaker>(recording_.get());
             make_renderer();
             if (launch_.solo) {
                 start_hosted(false);
@@ -118,11 +120,16 @@ void Game::frame(float seconds) {
         ink::write(overlay_, static_cast<float>(size.width) / 2, static_cast<float>(size.height) * 0.60f, 30 * u, "Getting ready", ink::dim, Align::center);
         return;
     }
+    heard_level_ = -1;
     if (session_) {
         play(seconds);
     } else {
         backdrop(seconds);
         menu();
+    }
+    speaker_->update(*stage_, heard_level_, settings_.volume);
+    if (ui_.touched()) {
+        speaker_->click();
     }
     frame_times_[frames_++ % frame_times_.size()] = seconds;
     if (show_timing_) {
@@ -183,6 +190,7 @@ void Game::play(float seconds) {
     const bool moving_on = view->phase == sim::Phase::cleared && view->level + 1u < sim::levels().size();
     levels_.prepare(moving_on ? view->level + 1 : view->phase == sim::Phase::won ? 0 : view->level);
     const bool there = levels_.show(view->level);
+    heard_level_ = there ? view->level : -1;
     window_.set_waits_for_screen(there);
     levels_.work(!there ? loading_slice : view->phase == sim::Phase::playing ? playing_slice : playing_slice * 2.5);
     // Even unseen, everything has to keep moving, or it would jump later.
@@ -212,6 +220,7 @@ void Game::backdrop(float seconds) {
         overlay_.rectangle(120 * u, static_cast<float>(size.height) - 60 * u, 400 * u * levels_.progress(), 3 * u, ink::amber);
         return;
     }
+    heard_level_ = 0;
     backdrop_time_ += seconds;
     constexpr double length = 22.0;
     const auto t = static_cast<float>(std::fmod(backdrop_time_, length));
