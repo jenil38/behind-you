@@ -27,7 +27,6 @@ int main(int argc, char** argv) try {
         } else if (argument == "--solo") {
             launch.solo = true;
         } else if (argument == "--demo") {
-            launch.solo = launch.address.empty();
             launch.demo = true;
         } else if (argument == "--level" && i + 1 < argc) {
             const std::string_view text = argv[++i];
@@ -44,6 +43,7 @@ int main(int argc, char** argv) try {
             return 2;
         }
     }
+    launch.solo = launch.address.empty() && (launch.solo || launch.demo);
     client::Game(launch).run();
 } catch (const std::exception& error) {
     std::cerr << "Fatal: " << error.what() << '\n';
