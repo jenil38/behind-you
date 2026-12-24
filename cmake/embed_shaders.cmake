@@ -1,0 +1,15 @@
+# Writes every .glsl file in DIRECTORY into one C++ header, so that the game needs
+# no files beside its .exe. Run by the build whenever a shader changes.
+file(GLOB files ${DIRECTORY}/*.glsl)
+set(out "// Generated from src/render/shaders. Do not edit.\n#pragma once\n\n#include <string_view>\n\n")
+string(APPEND out "namespace render::shaders {\n")
+foreach(file IN LISTS files)
+    get_filename_component(name ${file} NAME_WE)
+    file(READ ${file} hex HEX)
+    string(REGEX REPLACE "(..)" "0x\\1," bytes "${hex}")
+    string(REGEX REPLACE "((0x..,){24})" "\\1\n" bytes "${bytes}")
+    string(APPEND out "\ninline constexpr char ${name}_text[] = {\n${bytes}0};\n")
+    string(APPEND out "inline constexpr std::string_view ${name}{${name}_text, sizeof(${name}_text) - 1};\n")
+endforeach()
+string(APPEND out "\n}  // namespace render::shaders\n")
+file(WRITE ${OUTPUT} "${out}")
