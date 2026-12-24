@@ -224,8 +224,10 @@ void Hud::markers(const Frame& f) {
             draw.arc(s.x, s.y, 19 * u, 7 * u, {0, 0, 0, 0.45f * color.a});
             draw.arc(s.x, s.y, 19 * u, 4 * u, color, 0.0f, progress);
         }
-        write(draw, s.x, s.y + 24 * u, 22 * u, label, color, Align::center);
-        write(draw, s.x, s.y + 45 * u, 19 * u, metres(s.distance), faded(white, color.a * 0.8f), Align::center);
+        const float width = std::max(draw.text_width(22 * u, label), 44 * u) + 18 * u;
+        panel(draw, s.x - width / 2, s.y + 21 * u, width, 46 * u, u, 0.62f * color.a);
+        draw.text(s.x, s.y + 21 * u, 22 * u, label, color, Align::center);
+        draw.text(s.x, s.y + 42 * u, 19 * u, metres(s.distance), faded(white, color.a), Align::center);
     };
 
     // Names over heads. A mimic wears the name of whoever it copies.

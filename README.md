@@ -7,7 +7,9 @@ model, animation and sound is calculated by the program itself.
 **The monster that hunts you is invisible to you. Your friends can see it, and you can see theirs.**
 So watch each other's backs, and shout.
 
-![A monster that hunts your teammate, who cannot see it](docs/playing.png)
+![On the desert airfield, while a teammate shouts a warning](docs/playing.png)
+
+![The map where you choose an arena](docs/map.png)
 
 ## Play
 
