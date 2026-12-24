@@ -1,86 +1,103 @@
-# Arena
+# Behind You
 
-A small 3D multiplayer arena shooter in C++20, with its own renderer, entity-component system and
-network layer. No game engine. Two to four players, first to 10 eliminations.
+A co-op survival shooter for one to four people, in C++20, with its own renderer, sound, physics,
+entity-component system and network layer. No game engine, and no downloaded assets: every texture,
+model, animation and sound is calculated by the program itself.
 
-![Two opponents seen in first person](docs/playing.png)
+**The monster that hunts you is invisible to you. Your friends can see it, and you can see theirs.**
+So watch each other's backs, and shout.
+
+![A teammate, and what is behind them](docs/playing.png)
 
 ## Play
 
-You need Windows, CMake 3.24 or newer, and Visual Studio 2022 or its Build Tools with C++.
+You need Windows, a graphics card with OpenGL 4.3, CMake 3.24 or newer, and Visual Studio 2022 or its
+Build Tools with C++.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --parallel
+.\build\Release\client.exe
 ```
 
-One person runs the server and tells the others their IP address (`ipconfig` shows it):
-
-```powershell
-.\build\Release\server.exe
-```
-
-Everyone, including that person, runs a client:
-
-```powershell
-.\build\Release\client.exe 192.168.1.20 YourName
-```
-
-Without arguments the client asks for both. Windows asks once whether the server may use the
-network: allow private networks. Only play on networks you trust, as traffic is not encrypted.
-
-**On your own:** start `server.exe --local`, add computer players with `bot.exe 3`, then run
-`client.exe 127.0.0.1 YourName`.
+- **Play now** starts at once, with computer players on your side.
+- **Host for friends** shows an address. Friends on the same network choose **Join a friend** and type
+  it. Windows asks once whether others may reach the game: allow private networks. Only play on
+  networks you trust, as traffic is not encrypted.
 
 | Control | Action |
 |---|---|
-| W A S D | Move |
-| Space | Jump |
+| W A S D, Space | Move, jump |
 | Mouse, left button | Aim, fire |
-| Esc | Free the cursor |
+| Right button or F | Warn whoever the monster you point at is hunting |
+| R | Reload, or put down what you carry |
+| Esc | Menu (the game goes on) |
+| F11, F3, F12 | Full screen, timings, save a picture |
+
+Stand next to a fallen friend to help them up. Your own hunter gives itself away by its shadow in the
+sun, by lightning, by rings in the water, and by your heartbeat.
+
+| Level | What to do | What is there |
+|---|---|---|
+| Container yard, at dusk | Carry five fuel cans to the generator. No hand is left to shoot | Stalkers come up from behind |
+| Flooded station | Start three pumps | Crawlers use walls and ceilings. A Mimic looks like a friend, but only to you |
+| Power plant, in a storm | Hold two breakers at the same moment, in the dark | The Warden changes whom it hunts in mid-fight |
 
 ## How it works
 
 ```
- client: read keys and mouse              server: 60 ticks per second
- +-----------------------------+          +-------------------------------+
- | send buttons + aim direction| --TCP--> | check every message           |
- |                             |          | move, collide, shoot, score   |
- | blend snapshots, draw       | <--TCP-- | send everyone a snapshot      |
- +-----------------------------+          +-------------------------------+
+ client: keys and mouse                   server: 60 ticks per second
+ +-----------------------------+          +--------------------------------+
+ | send buttons + aim direction| --TCP--> | check every message            |
+ | show own steps at once      |          | move, collide, shoot, hunt     |
+ | blend snapshots, draw, mix  | <--TCP-- | tell each player what they see |
+ +-----------------------------+          +--------------------------------+
 ```
 
-**The server decides everything.** A client can send exactly two messages: a greeting, and the
-buttons it holds plus where it is aiming. No message can claim a position, a hit or a score.
-Sending input faster does not help either, because only one input counts per tick. This does not stop
-software that aims for the player: that is legitimate input, produced by a program.
+**The server decides everything.** A client can send two messages: a greeting, and the buttons it holds
+plus where it is aiming. No message can claim a position or a hit, and only one input counts per tick.
+
+**The server also keeps the secret.** It does not send you the monster that hunts you and ask the client
+to hide it. It leaves it out of your messages, so no modified client can show it.
 
 | Module | Job |
 |---|---|
-| `src/math` | Vectors, matrices, camera projection |
-| `src/ecs` | Entities and components, stored in sparse sets |
-| `src/sim` | The rules: movement, collision, projectiles, matches. Knows nothing of graphics or networking |
+| `src/math`, `src/ecs` | Vectors and matrices; entities and components in sparse sets |
+| `src/sim` | The rules: movement, path finding, monsters, levels. Knows nothing of graphics or networking |
 | `src/net` | Winsock wrapper, message framing, encoding and strict decoding |
-| `src/server` | Connections, validation, timeouts, the fixed-rate loop |
-| `src/client_core` | Client side of the protocol, snapshot interpolation |
-| `src/render` | OpenGL 4.3: window, shaders, lit boxes, text |
-| `src/client` | The game as the player sees it |
-| `src/bot` | Computer players that use the same protocol as people |
+| `src/server`, `src/host` | Connections, validation, the fixed-rate loop; the same server inside the game |
+| `src/client_core` | Prediction of your own movement, interpolation of everything else |
+| `src/bot` | Computer players. They use the same protocol as people, and see no more than people do |
+| `src/render` | OpenGL renderer, see below |
+| `src/audio` | Mixer with direction, distance and echo, on top of WASAPI |
+| `src/client` | How it looks and sounds: places, bodies, animation, screen texts, menus |
 
 Third-party code: GLFW (window and input), glad (loads OpenGL functions), doctest (tests).
 
+**The renderer.** Physically based materials in HDR. Indirect light is ray-traced on the graphics card
+while a level loads, into light maps and a light volume for whatever moves. Shadows from the sun and from up to four
+flashlights, mirror images in water and wet ground, ray-marched haze, lightning, rain, bloom and a film curve. Each
+picture is built up over several frames, which smooths edges and allows drawing fewer pixels: the
+resolution follows the speed of the computer. Characters are modelled with distance functions, turned
+into meshes, and animated by code.
+
 ## Design choices
 
-- **TCP, with Nagle's algorithm off.** Ordered and reliable, so the protocol stays simple. The cost
-  is that one lost packet delays everything behind it, which shows on poor connections.
-- **Whole snapshots, not changes.** A full one is at most about 1.2 KB, and usually far less.
-- **Interpolation, no prediction.** Clients draw the world 3 ticks (50 ms) in the past to hide uneven
-  arrival. Your own movement therefore lags by that plus the round trip: fine on a home network,
-  noticeable over the internet. Turning the view is immediate.
-- **Moving projectiles, not instant hits.** Players lead their shots, so the server need not rewind
-  time to be fair.
-- **One server thread, non-blocking sockets.** No locks. Clients that stall, flood or send nonsense
-  are disconnected without affecting the others.
+- **TCP, with Nagle's algorithm off.** Ordered and reliable, so the protocol stays simple. The cost is
+  that one lost packet delays everything behind it, which shows on poor connections.
+- **Prediction only for your own body.** Your steps show at once and are replayed on top of each answer
+  from the server. Everybody else is drawn 50 ms in the past, blended between two snapshots.
+- **Moving projectiles, not instant hits,** so the server need not rewind time to be fair.
+- **One server thread, non-blocking sockets.** No locks. Clients that stall, flood or send nonsense are
+  disconnected without affecting the others.
+
+## Other programs
+
+```powershell
+.\build\Release\server.exe --level 2          # a server without a window
+.\build\Release\bot.exe 3 127.0.0.1           # three computer players
+.\build\Release\client.exe --demo --level 3   # the game plays itself
+```
 
 ## Tests
 
@@ -88,9 +105,10 @@ Third-party code: GLFW (window and input), glad (loads OpenGL functions), doctes
 ctest --test-dir build -C Release --output-on-failure -j 4
 ```
 
-They cover the maths, the ECS, the game rules, message decoding with random bytes, a real server with
-well-behaved and hostile clients over loopback TCP, and the renderer by reading back pixels.
+They cover the maths, the ECS, the rules of every monster and level, decoding of random bytes, a real
+server with well-behaved and hostile clients over loopback TCP, prediction, the mixer and every sound, and
+the renderer by reading back pixels.
 
-## Possible next steps
+## Limits
 
-Client-side prediction, UDP, lag compensation, sound, and a Linux server.
+Windows only. No encryption, no accounts, and only a direct connection to an address.

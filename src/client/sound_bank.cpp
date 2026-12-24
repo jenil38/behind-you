@@ -271,18 +271,28 @@ Wave struck(Maker& m) {
 
 // ---- Voices ----
 
-// "Hey!" over a radio.
-Wave shout(Maker& m) {
-    Wave w(samples(0.62f));
-    m.noise(w, 0.045f, 0.09f, Pass::band, 1600, 2200, 0.8f, 0.03f, 0.05f, 0.45f);
+Wave hey(Maker& m) {
+    Wave w(samples(0.40f));
+    m.noise(w, 0, 0.09f, Pass::band, 1600, 2200, 0.8f, 0.03f, 0.05f, 0.45f);
     const float high = m.between(0.94f, 1.10f);
-    Maker::Throat hey{.seconds = 0.34f, .pitch_from = 200 * high, .pitch_top = 285 * high, .pitch_to = 190 * high, .rough = 0.10f, .breath = 0.12f,
+    Maker::Throat word{.seconds = 0.34f, .pitch_from = 200 * high, .pitch_top = 285 * high, .pitch_to = 190 * high, .rough = 0.10f, .breath = 0.12f,
                       .mouth_from = {620, 1750, 2550}, .mouth_to = {340, 2150, 2900}, .attack = 0.035f, .release = 0.11f, .drive = 2.6f};
-    add(w, m.voice(hey), 0.09f, 1.0f);
-    pass(w, 420, 3300);
-    press(w, 2.2f);
-    m.noise(w, 0.0f, 0.05f, Pass::band, 2400, 2000, 0.8f, 0.001f, 0.012f, 0.5f);   // the button goes down
-    m.noise(w, 0.44f, 0.12f, Pass::band, 2100, 2600, 0.7f, 0.002f, 0.035f, 0.55f);  // and up
+    add(w, m.voice(word), 0.045f, 1.0f);
+    return w;
+}
+
+// What people shout to warn each other, over a radio.
+Wave shout(Maker& m) {
+    const Wave said = hey(m);
+    float most = 1e-6f;
+    for (const float v : said) most = std::max(most, std::abs(v));
+    Wave w(samples(0.05f) + said.size() + samples(0.14f));
+    add(w, said, 0.05f, 1.0f / most);
+    pass(w, 420, 5200);  // twice, so that hardly any bass is left
+    pass(w, 420, 5200);
+    press(w, 1.3f);
+    m.noise(w, 0.0f, 0.05f, Pass::band, 2400, 2000, 0.8f, 0.001f, 0.012f, 0.4f);  // the button goes down
+    m.noise(w, 0.05f + static_cast<float>(said.size()) / rate, 0.12f, Pass::band, 2100, 2600, 0.7f, 0.002f, 0.035f, 0.35f);  // and up
     return w;
 }
 Wave screech(Maker& m) {

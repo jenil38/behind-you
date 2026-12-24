@@ -80,8 +80,11 @@ The client sends what the player is *trying* to do. The server decides what *hap
 client can lie about its own buttons, but no message exists that says "I hit them". FastAPI
 equivalent: never trust a price sent by the browser; look it up on the server.
 
-Only the latest input counts per tick, so sending more gains nothing. A quick tap is remembered until
-the next tick, so it is not lost either.
+One input counts per tick, so sending more gains nothing. A few wait in a short queue, because
+networks deliver unevenly.
+
+**Secrets stay on the server.** Hiding the monster that hunts you in the client would only be a polite
+request. `World::view_for` leaves it out of that player's snapshot, so there is nothing to find.
 
 - *In my own words, one kind of cheating this does **not** prevent:*
 
@@ -89,8 +92,12 @@ the next tick, so it is not lost either.
 
 Snapshots arrive unevenly. The client draws the world 3 ticks in the past, so it nearly always has
 one snapshot before and one after the moment shown, and blends between them. The price is 50 ms of
-delay. **Prediction**, not built here, would hide it by simulating your own movement locally and
-correcting it when the server disagrees.
+delay.
+
+**Prediction** hides that delay for your own body. The client runs the same movement code as the server
+at once, and keeps the inputs it has sent. Each snapshot says which input the server heard last. The
+client then starts from the server's position and replays the inputs after that one. If both agree,
+nothing is visible. If not, the small error fades out over a few frames.
 
 - *In my own words, interpolation versus prediction:*
 
@@ -107,10 +114,40 @@ The **vertex shader** does this per corner, the GPU fills the triangles, and the
 picks each pixel's colour. The **depth buffer** remembers the nearest surface at each pixel, so
 drawing order does not matter.
 
-**Lighting** compares the direction a surface faces (its normal) with the direction of the sun, using
-a dot product: 1 facing it, 0 side-on.
+**Physically based light.** A material is described by its colour, its roughness and whether it is metal. The same
+formula (GGX) then looks right under every lamp, because it never reflects more light than arrives.
+
+**Baked light.** Light that bounces off walls costs too much per frame. While a level loads, the graphics
+card follows rays from every point of every surface and stores the result in a texture, the light map.
+Things that move read a coarse 3D grid instead.
+
+**Shadow map.** The scene is drawn from the lamp first, keeping only distances. A point is in shadow if the
+lamp saw something nearer in that direction.
+
+**Building a picture over time.** Each frame looks through slightly different points of its pixels. The last
+picture is moved along with everything in it and averaged in. Where something was hidden before, the past
+is thrown away; otherwise things would leave ghosts.
 
 - *In my own words, why the view matrix is an inverse:*
+
+## Frame pacing (`src/render/window.cpp`)
+
+The game once ran at exactly 30 frames a second although each frame took 12 ms. Waiting for the screen left the
+graphics card idle, so it lowered its clock to save power, so every frame came slightly too late and had to wait for
+the next refresh. The lesson: time spent is not time needed. The resolution now reacts to frames that really
+are late.
+
+- *In my own words, why a faster frame rate can need a lower resolution, but not the other way round:*
+
+## Sound (`src/audio`)
+
+A sound is a list of 48 000 numbers per second, and mixing is adding. The sound card asks for the next few hundred
+from its own thread, and being late once is a crackle, so that thread only ever waits for a very short lock.
+
+**Direction** comes from three small differences between the ears: the far one hears it up to 0.7 ms later, quieter,
+and duller, because the head is in the way. What is behind sounds duller in both.
+
+**Echo** is eight delays of different lengths that feed into each other.
 
 ## C++ habits used throughout
 
