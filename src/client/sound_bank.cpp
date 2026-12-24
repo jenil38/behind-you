@@ -465,9 +465,21 @@ void make(SoundBank& bank, Sound sound, int versions, float peak, float reach, c
 
 // ---- Places ----
 
+// To an average loudness.
+audio::Clip level_out(Wave left, Wave right, float level) {
+    double sum = 0.0;
+    for (std::size_t i = 0; i < left.size(); ++i) sum += left[i] * left[i] + right[i] * right[i];
+    const float gain = level / std::max(static_cast<float>(std::sqrt(sum / static_cast<double>(2 * left.size()))), 1e-6f);
+    for (Wave* side : {&left, &right}) {
+        for (float& v : *side) v = std::tanh(v * gain);
+    }
+    audio::Clip clip;
+    clip.left = std::move(left);
+    clip.right = std::move(right);
+    return clip;
+}
 // Joins the end to the beginning: what goes past the end fades in at the start.
 audio::Clip round(Wave left, Wave right, float seconds, float level) {
-    audio::Clip clip;
     const std::size_t length = samples(seconds);
     for (auto* side : {&left, &right}) {
         const std::size_t extra = side->size() - length;
@@ -477,16 +489,7 @@ audio::Clip round(Wave left, Wave right, float seconds, float level) {
         }
         side->resize(length);
     }
-    double sum = 0.0;
-    for (std::size_t i = 0; i < length; ++i) sum += left[i] * left[i] + right[i] * right[i];
-    const float gain = level / std::max(static_cast<float>(std::sqrt(sum / static_cast<double>(2 * length))), 1e-6f);
-    for (std::size_t i = 0; i < length; ++i) {
-        left[i] = std::tanh(left[i] * gain);
-        right[i] = std::tanh(right[i] * gain);
-    }
-    clip.left = std::move(left);
-    clip.right = std::move(right);
-    return clip;
+    return level_out(std::move(left), std::move(right), level);
 }
 void wind(Maker& m, Wave& w, float loud, float low, float high) {
     Filter f;
@@ -582,6 +585,46 @@ audio::Clip plant_air() {
     }
     return round(std::move(sides[0]), std::move(sides[1]), turn_seconds, 0.075f);
 }
+audio::Clip airfield_air() {
+    std::array<Wave, 2> sides;
+    for (unsigned side = 0; side < 2; ++side) {
+        Maker m(1150 + side);
+        Wave& w = sides[side];
+        w.assign(samples(turn_seconds + overlap), 0.0f);
+        wind(m, w, 1.0f, 200, 640);
+        Filter sand;
+        float grit = 0.0f;
+        for (std::size_t i = 0; i < w.size(); ++i) {
+            const float t = static_cast<float>(i) / rate;
+            const float shift = 1.3f * static_cast<float>(side);
+            // Insects in the dry grass, in waves.
+            const float chirp = std::pow(0.5f + 0.5f * std::sin(tau * 27.0f * t + shift), 4.0f) * std::pow(0.5f + 0.5f * std::sin(tau * t / 6.6f + shift), 3.0f);
+            sand.run(m.hiss(), 5200, 0.8f);
+            grit += ((m.between(0, 1) < 0.35f ? 1.0f : 0.0f) - grit) * 0.0004f;
+            w[i] += std::sin(tau * (4350.0f + 160.0f * static_cast<float>(side)) * t) * chirp * 0.028f + sand.band * grit * 0.05f;
+        }
+    }
+    Maker m(1160);
+    const auto place = [&](const Wave& c, float at, float to_side, float loud) {
+        for (std::size_t k = 0; k < c.size() && samples(at) + k < sides[0].size(); ++k) {
+            sides[0][samples(at) + k] += c[k] * loud * (1 - to_side);
+            sides[1][samples(at) + k] += c[k] * loud * to_side;
+        }
+    };
+    for (const float at : {1.8f, 2.5f, 8.9f, 9.3f, 10.3f, 16.2f}) {  // a rope against its pole
+        Wave ping(samples(0.9f));
+        m.ring(ping, 0, {870, 1410, 2380}, 0.10f, 1.0f);
+        place(ping, at + m.between(0, 0.2f), 0.75f, m.between(0.05f, 0.10f));
+    }
+    for (const float at : {5.4f, 13.6f}) {  // a hawk, high up
+        Wave cry(samples(1.1f));
+        m.tone(cry, 0, 1.0f, 2900, 1900, 0.05f, 0.45f, 0.8f);
+        m.noise(cry, 0, 1.0f, Pass::band, 2900, 1900, 9.0f, 0.05f, 0.45f, 1.2f);
+        place(cry, at, 0.3f, 0.055f);
+        place(cry, at + 0.42f, 0.6f, 0.018f);
+    }
+    return round(std::move(sides[0]), std::move(sides[1]), turn_seconds, 0.050f);
+}
 audio::Clip dread_drone() {
     std::array<Wave, 2> sides;
     for (unsigned side = 0; side < 2; ++side) {
@@ -603,6 +646,169 @@ audio::Clip dread_drone() {
     return round(std::move(sides[0]), std::move(sides[1]), turn_seconds, 0.16f);
 }
 
+// ---- Music ----
+
+// Eight bars of four beats in 20 seconds, in D minor. Everything keeps to the same
+// chords, so any piece can fade in over any other.
+constexpr float beat = 0.625f;
+constexpr float bar = 4 * beat;
+struct Chord {
+    int root;
+    std::array<int, 3> notes;
+};
+constexpr std::array<Chord, 8> chords{{{38, {62, 65, 69}}, {38, {62, 65, 69}}, {34, {62, 65, 70}}, {36, {60, 64, 67}},
+                                       {38, {62, 65, 69}}, {41, {60, 65, 69}}, {31, {62, 67, 70}}, {33, {61, 64, 69}}}};
+float pitch_of(int key) { return 440.0f * std::pow(2.0f, static_cast<float>(key - 69) / 12.0f); }
+
+class Band {
+public:
+    Band(unsigned seed, unsigned side) : m(seed + side), right(side == 1), out(samples(turn_seconds + 4.0f)) {}
+
+    // Slow strings.
+    void pad(float at, float length, int key, float bright, float loud) {
+        const float note = pitch_of(key);
+        for (int k = 0; k < 3; ++k) {
+            Filter f;
+            // Low notes are the same in both ears, or small speakers would cancel them.
+            const bool low = key < 50;
+            float phase = low ? 0.33f * static_cast<float>(k) : m.between(0, 1);
+            const float tune = 1.0f + (low ? 0.002f * static_cast<float>(k - 1) : m.between(-0.004f, 0.004f));
+            const float whole = length + 1.2f;
+            each(at, whole, [&](float t) {
+                const float open = std::min({1.0f, t / 0.7f, (whole - t) / 1.2f});
+                phase += note * tune / rate;
+                phase -= std::floor(phase);
+                f.run(phase * 2 - 1, note + bright * open, 0.7f);
+                return f.low * open * loud;
+            });
+        }
+    }
+    // A string that is picked: bright at first, then dull.
+    void pluck(float at, int key, float loud, float decay = 0.35f) {
+        const float note = pitch_of(key);
+        Filter f;
+        float phase = 0.0f;
+        each(at, decay * 5, [&](float t) {
+            phase += note / rate;
+            phase -= std::floor(phase);
+            const float fall = std::exp(-t / decay);
+            f.run((phase < 0.5f ? 1.0f : -1.0f) * 0.6f + (phase * 2 - 1) * 0.4f, note * (1.2f + 6.0f * std::exp(-t / (decay * 0.35f))), 1.2f);
+            return f.low * fall * std::min(1.0f, t / 0.003f) * ending(t, decay * 5) * loud;
+        });
+    }
+    void bass(float at, float length, int key, float bright, float loud) {
+        const float note = pitch_of(key);
+        Filter f;
+        float phase = 0.0f;
+        each(at, length, [&](float t) {
+            phase += note / rate;
+            phase -= std::floor(phase);
+            f.run((phase * 2 - 1) + 0.7f * std::sin(tau * phase), note * 1.5f + bright * std::exp(-t / 0.09f), 1.5f);
+            return std::tanh(f.low * 1.6f) * std::min({1.0f, t / 0.004f, (length - t) / 0.03f}) * loud;
+        });
+    }
+    void drum(float at, float loud, float pitch = 1.0f) {
+        m.tone(out, at, 0.55f, 150 * pitch, 44 * pitch, 0.001f, 0.13f, loud);
+        m.noise(out, at, 0.05f, Pass::band, 1800, 900, 1.0f, 0.0005f, 0.008f, 0.5f * loud);
+    }
+    void snare(float at, float loud) {
+        m.tone(out, at, 0.18f, 230, 160, 0.0008f, 0.045f, 0.6f * loud);
+        m.noise(out, at, 0.30f, Pass::band, 2300, 1500, 0.7f, 0.0008f, 0.060f, 1.2f * loud);
+    }
+    void hat(float at, float loud) { m.noise(out, at, 0.08f, Pass::high, 7500, 7500, 0.8f, 0.0005f, 0.016f, loud); }
+
+    Maker m;
+    bool right;
+    Wave out;
+
+private:
+    void each(float at, float length, const auto& sample) {
+        const std::size_t first = samples(at);
+        for (std::size_t i = 0; i < samples(length) && first + i < out.size(); ++i) {
+            out[first + i] += sample(static_cast<float>(i) / rate);
+        }
+    }
+};
+
+// What rings on after the last bar is heard over the first again.
+audio::Clip piece(unsigned seed, float level, const auto& play) {
+    std::array<Wave, 2> sides;
+    for (unsigned side = 0; side < 2; ++side) {
+        Band band(seed, side);
+        play(band);
+        const std::size_t length = samples(turn_seconds);
+        for (std::size_t i = length; i < band.out.size(); ++i) band.out[i - length] += band.out[i];
+        band.out.resize(length);
+        sides[side] = std::move(band.out);
+    }
+    return level_out(std::move(sides[0]), std::move(sides[1]), level);
+}
+
+audio::Clip menu_music() {
+    return piece(2000, 0.085f, [](Band& b) {
+        for (int i = 0; i < 8; ++i) {
+            const Chord& c = chords[static_cast<std::size_t>(i)];
+            const float at = bar * static_cast<float>(i);
+            for (const int key : c.notes) b.pad(at, bar, key, 2200, 0.22f);
+            b.pad(at, bar, c.root, 420, 0.13f);
+            b.drum(at, 0.34f, 1.0f);
+            b.drum(at + 0.5f * beat, 0.20f, 1.0f);  // like a heart
+            for (int k = 0; k < 8; ++k) {
+                const int key = c.notes[static_cast<std::size_t>(std::array{0, 1, 2, 1, 0, 2, 1, 2}[static_cast<std::size_t>(k)])];
+                b.pluck(at + 0.5f * beat * static_cast<float>(k) + (b.right ? 0.012f : 0.0f), key + 12, k % 2 == (b.right ? 1 : 0) ? 0.24f : 0.12f);
+            }
+        }
+        // The tune: beat, key.
+        struct Note {
+            float at;
+            int key;
+        };
+        for (const Note& n : {Note{0, 74}, Note{3, 72}, Note{4, 69}, Note{8, 70}, Note{10, 69}, Note{12, 67}, Note{15, 69},
+                              Note{16, 74}, Note{19, 76}, Note{20, 77}, Note{24, 74}, Note{26, 70}, Note{28, 73}, Note{30, 69}}) {
+            b.pluck(beat * n.at, n.key, 0.46f, 0.75f);
+            b.pluck(beat * (n.at + 0.75f), n.key, b.right ? 0.20f : 0.08f, 0.6f);  // an echo
+        }
+    });
+}
+audio::Clip calm_music() {
+    return piece(2100, 0.060f, [](Band& b) {
+        for (int i = 0; i < 8; ++i) {
+            const Chord& c = chords[static_cast<std::size_t>(i)];
+            const float at = bar * static_cast<float>(i);
+            b.pad(at, bar, c.root + 12, 500, 0.15f);
+            b.pad(at, bar, c.notes[0], 1300, 0.17f);
+            b.pad(at, bar, c.notes[2], 1300, 0.14f);
+            for (const float when : {0.0f, 1.5f, 3.0f}) b.bass(at + beat * when, 0.32f, c.root + 12, 420, 0.13f);
+            b.pluck(at + beat * (i % 2 ? 2.5f : 2.0f), c.notes[static_cast<std::size_t>(i % 3)] + 12, b.right == (i % 2 == 0) ? 0.30f : 0.12f, 0.6f);
+            for (int k = 0; k < 8; ++k) b.hat(at + 0.5f * beat * static_cast<float>(k), k % 2 ? 0.12f : 0.06f);
+        }
+    });
+}
+audio::Clip fight_music() {
+    return piece(2200, 0.110f, [](Band& b) {
+        for (int i = 0; i < 8; ++i) {
+            const Chord& c = chords[static_cast<std::size_t>(i)];
+            const float at = bar * static_cast<float>(i);
+            for (int k = 0; k < 16; ++k) {
+                const float when = at + 0.25f * beat * static_cast<float>(k);
+                if (k % 4 != 1) b.bass(when, 0.13f, c.root + (k % 8 == 6 ? 12 : 0), k % 4 == 0 ? 2600.0f : 1500.0f, 0.24f);
+                b.hat(when, k % 4 == 2 ? 0.50f : 0.22f);
+            }
+            for (const float when : {0.0f, 0.75f, 1.5f, 2.5f}) b.drum(at + beat * when, when == 0.0f ? 0.75f : 0.52f);
+            b.snare(at + beat, 0.75f);
+            b.snare(at + 3 * beat, 0.85f);
+            if (i % 4 == 3) {  // into the next four
+                for (int k = 0; k < 6; ++k) b.drum(at + beat * (2.5f + 0.25f * static_cast<float>(k)), 0.35f + 0.06f * static_cast<float>(k), 1.9f - 0.16f * static_cast<float>(k));
+            }
+            for (const int key : c.notes) {  // short and hard
+                b.pad(at, bar, key, 1500, 0.09f);
+                b.bass(at, 0.26f, key + 12, 4200, 0.20f);
+                b.bass(at + 1.5f * beat, 0.16f, key + 12, 3600, 0.16f);
+            }
+        }
+    });
+}
+
 }  // namespace
 
 SoundBank make_sounds() {
@@ -612,7 +818,11 @@ SoundBank make_sounds() {
         threads.emplace_back([&] { bank.places[0] = yard_air(); });
         threads.emplace_back([&] { bank.places[1] = station_air(); });
         threads.emplace_back([&] { bank.places[2] = plant_air(); });
+        threads.emplace_back([&] { bank.places[3] = airfield_air(); });
         threads.emplace_back([&] { bank.dread = dread_drone(); });
+        threads.emplace_back([&] { bank.menu = menu_music(); });
+        threads.emplace_back([&] { bank.calm = calm_music(); });
+        threads.emplace_back([&] { bank.fight = fight_music(); });
         // Loudness and reach together say how far something carries.
         make(bank, Sound::own_shot, 4, 0.62f, 8, [](Maker& m) { return gunshot(m, true); });
         make(bank, Sound::shot, 4, 0.80f, 9, [](Maker& m) { return gunshot(m, false); });
@@ -681,6 +891,31 @@ SoundBank make_sounds() {
         make(bank, Sound::won, 1, 0.50f, 3, [](Maker& m) {
             Wave w = chord(m, 3.2f, {73.4f, 146.8f, 220.0f, 293.7f}, 0.4f, 1600, 0);
             add(w, chord(m, 6.0f, {98.0f, 146.8f, 246.9f, 293.7f, 392.0f}, 0.5f, 2300, 0), 1.7f, 1.0f);
+            return w;
+        });
+        make(bank, Sound::begin, 1, 0.55f, 3, [](Maker& m) {
+            Wave w(samples(2.4f));
+            m.noise(w, 0, 0.75f, Pass::band, 300, 4200, 1.2f, 0.70f, 0.05f, 0.45f);
+            m.tone(w, 0.72f, 1.5f, 95, 36, 0.002f, 0.40f, 1.4f);
+            add(w, chord(m, 1.6f, {73.4f, 146.8f, 220.0f, 293.7f}, 0.01f, 2200, 0), 0.72f, 0.05f);
+            return w;
+        });
+        make(bank, Sound::hit, 3, 0.26f, 3, [](Maker& m) {
+            Wave w(samples(0.09f));
+            m.noise(w, 0, 0.03f, Pass::band, 3400, 2600, 2.0f, 0.0005f, 0.005f, 1.0f);
+            m.tone(w, 0, 0.08f, 1750, 1500, 0.0005f, 0.012f, 0.5f);
+            return w;
+        });
+        make(bank, Sound::kill, 1, 0.42f, 3, [](Maker& m) {
+            Wave w(samples(0.7f));
+            m.tone(w, 0, 0.35f, 190, 60, 0.001f, 0.08f, 1.2f);
+            m.ring(w, 0.03f, {880, 1318.5f, 2637}, 0.09f, 0.45f);
+            m.noise(w, 0, 0.05f, Pass::band, 2600, 1800, 1.5f, 0.0005f, 0.008f, 0.7f);
+            return w;
+        });
+        make(bank, Sound::hover, 1, 0.08f, 3, [](Maker& m) {
+            Wave w(samples(0.05f));
+            m.tone(w, 0, 0.04f, 940, 900, 0.001f, 0.007f, 0.6f);
             return w;
         });
         make(bank, Sound::click, 1, 0.16f, 3, [](Maker& m) {

@@ -70,7 +70,7 @@ Ui::Touch Ui::area(float x, float y, float width, float height) {
     const render::MouseDelta at = window_.cursor();
     const bool here = at.x >= x && at.x < x + width && at.y >= y && at.y < y + height;
     const bool clicked = here && window_.left_mouse_pressed();
-    touched_ |= clicked;
+    pressed_ |= clicked;
     return {here, clicked};
 }
 
@@ -135,7 +135,8 @@ bool Ui::field(std::string_view label, std::string& text, std::size_t most, std:
 }
 
 void Ui::end() {
-    touched_ |= chosen_ != heard_ || window_.key_pressed(Key::enter) || window_.key_pressed(Key::left) || window_.key_pressed(Key::right) ||
+    moved_ |= chosen_ != heard_;
+    pressed_ |= window_.key_pressed(Key::enter) || window_.key_pressed(Key::left) || window_.key_pressed(Key::right) ||
                 (window_.left_mouse_pressed() && cursor_.x >= x_ - 24 * unit_ && cursor_.x < x_ + width_);
     heard_ = chosen_;
     if (index_ > 0) {

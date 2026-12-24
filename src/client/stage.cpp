@@ -197,8 +197,10 @@ struct Stage::Impl {
     float struck_from = 0.0f;
     float struck_strength = 0.0f;
     float dread = 0.0f;
+    float heat = 0.0f;
     float beat = 0.0f;
-    std::uint8_t warnings = 255;  // shouted so far
+    std::uint8_t warnings = 255;
+    std::uint8_t kills = 255;  // shouted so far
     bool trigger_was_down = false;
 
     // The place.
@@ -780,6 +782,9 @@ struct Stage::Impl {
                     }
                 });
                 play(Sound::wound, event.position, 0.9f, 0.12f);
+                if (event.who == me) {
+                    play_here(Sound::hit);
+                }
                 break;
             }
             case sim::EventKind::ripple:
@@ -1138,6 +1143,10 @@ struct Stage::Impl {
                 play_here(Sound::warned);
             }
             warnings = status->warnings;
+            if (status->kills > kills) {
+                play_here(Sound::kill);
+            }
+            kills = status->kills;
         }
         const float weak = status && !is_down ? std::clamp(1.0f - static_cast<float>(status->health) / 45.0f, 0.0f, 1.0f) : 0.0f;
         const float fear = view.phase == sim::Phase::playing || view.phase == sim::Phase::boss || view.phase == sim::Phase::leaving
@@ -1155,6 +1164,16 @@ struct Stage::Impl {
                 play_here(Sound::breath, 0.8f * dread, between(0.9f, 1.05f), 0.3f);
             }
         }
+        // Everything alive that is near counts, the boss for all of it.
+        float near = 0.0f;
+        for (const sim::MonsterState& m : view.monsters) {
+            if (m.action != MonsterAction::dying && !m.shadow_only) {
+                near += std::clamp(1.4f - math::length(m.position - scene.camera.position) / 24.0f, 0.0f, 1.0f);
+            }
+        }
+        const bool peace = view.phase == sim::Phase::waiting || view.phase == sim::Phase::briefing || view.phase == sim::Phase::cleared ||
+                           view.phase == sim::Phase::failed || view.phase == sim::Phase::won;
+        heat = peace ? 0.0f : view.phase == sim::Phase::boss ? 1.0f : std::max(std::clamp(near / 2.5f, 0.0f, 1.0f), view.phase == sim::Phase::leaving ? 0.7f : 0.0f);
         scene.dread = dread * (0.75f + 0.25f * std::exp(-beat * 5.0f));
         scene.hurt = std::max(hurt, 0.45f * weak);
         scene.gray = towards(scene.gray, is_down || view.phase == sim::Phase::failed ? 0.75f : 0.0f, 2.5f, seconds);
@@ -1197,6 +1216,7 @@ const render::Scene& Stage::scene() const { return impl_->scene; }
 render::Scene& Stage::scene() { return impl_->scene; }
 std::vector<Cue> Stage::take_cues() { return std::exchange(impl_->cues, {}); }
 const std::vector<Label>& Stage::labels() const { return impl_->labels; }
+float Stage::heat() const { return impl_->heat; }
 float Stage::struck_from() const { return impl_->struck_from; }
 float Stage::struck_strength() const { return impl_->struck_strength; }
 
@@ -1211,6 +1231,7 @@ void Stage::update(const sim::Snapshot& view, std::span<const sim::Event> events
         s.eye_known = false;
     }
     if (view.phase != s.phase) {
+        if (view.phase == sim::Phase::playing && s.phase == sim::Phase::briefing) s.play_here(Sound::begin);
         if (view.phase == sim::Phase::cleared) s.play_here(Sound::cleared);
         if (view.phase == sim::Phase::failed) s.play_here(Sound::failed);
         if (view.phase == sim::Phase::won) s.play_here(Sound::won);

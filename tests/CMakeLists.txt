@@ -19,7 +19,7 @@ target_link_libraries(server_tests PRIVATE arena_options doctest server_core bot
 add_test(NAME server COMMAND server_tests)
 
 add_executable(audio_tests main.cpp audio_tests.cpp)
-target_link_libraries(audio_tests PRIVATE arena_options doctest sound_bank)
+target_link_libraries(audio_tests PRIVATE arena_options doctest sound_bank sim)
 add_test(NAME audio COMMAND audio_tests)
 
 # Needs a GPU driver. Uses a hidden window.

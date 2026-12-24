@@ -6,6 +6,7 @@
 
 #include "audio/mixer.hpp"
 #include "client/sound_bank.hpp"
+#include "sim/level.hpp"
 
 namespace {
 
@@ -105,4 +106,12 @@ TEST_CASE("every sound of the game exists and is clean") {
         CHECK(std::abs(place.left.front() - place.left.back()) < 0.2f);
     }
     check(bank.dread.left);
+    CHECK(bank.places.size() == sim::levels().size());
+    // The pieces of music have to stay on the beat together.
+    for (const audio::Clip* music : {&bank.menu, &bank.calm, &bank.fight}) {
+        check(music->left);
+        check(music->right);
+        CHECK(music->left.size() == bank.menu.left.size());
+        CHECK(std::abs(music->left.front() - music->left.back()) < 0.2f);
+    }
 }

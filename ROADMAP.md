@@ -1,6 +1,6 @@
 # Behind You: Roadmap
 
-**Status:** three levels, four kinds of monsters, sound, menus and hosting are built. Left: a playtest by
+**Status:** four arenas chosen on a map, four kinds of monsters, sound, music, menus and hosting are built. Left: a playtest by
 people on two computers, and a demo video.
 
 **Finished means:** two people on two computers play it through and want another go.

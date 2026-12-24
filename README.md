@@ -20,8 +20,9 @@ cmake --build build --config Release --parallel
 .\build\Release\client.exe
 ```
 
-- **Play now** starts at once, with computer players on your side.
-- **Host for friends** shows an address. Friends on the same network choose **Join a friend** and type
+- **Play** opens a map of the region. Click an arena and start, with computer players on your side.
+  Finish it and the next one follows.
+- **Host for friends** opens the same map and shows an address. Friends on the same network choose **Join a friend** and type
   it. Windows asks once whether others may reach the game: allow private networks. Only play on
   networks you trust, as traffic is not encrypted.
 
@@ -31,17 +32,19 @@ cmake --build build --config Release --parallel
 | Mouse, left button | Aim, fire |
 | Right button or F | Warn whoever the monster you point at is hunting |
 | R | Reload, or put down what you carry |
+| Tab | Map of the arena, and how everybody is doing |
 | Esc | Menu (the game goes on) |
 | F11, F3, F12 | Full screen, timings, save a picture |
 
 Stand next to a fallen friend to help them up. Your own hunter gives itself away by its shadow in the
 sun, by lightning, by rings in the water, and by your heartbeat.
 
-| Level | What to do | What is there |
+| Arena | What to do | What is there |
 |---|---|---|
-| Container yard, at dusk | Carry five fuel cans to the generator. No hand is left to shoot | Stalkers come up from behind |
+| Container yard, at sunset | Carry five fuel cans to the generator. No hand is left to shoot | Stalkers come up from behind |
 | Flooded station | Start three pumps | Crawlers use walls and ceilings. A Mimic looks like a friend, but only to you |
-| Power plant, in a storm | Hold two breakers at the same moment, in the dark | The Warden changes whom it hunts in mid-fight |
+| Power plant, in a daytime storm | Hold two breakers at the same moment | The Warden changes whom it hunts in mid-fight |
+| Desert airfield, 104 by 76 m in the sun | Switch on five radio beacons, in hangars, a plane and far corners | Everything at once, long ways between, and the Warden |
 
 ## How it works
 
@@ -70,7 +73,7 @@ to hide it. It leaves it out of your messages, so no modified client can show it
 | `src/bot` | Computer players. They use the same protocol as people, and see no more than people do |
 | `src/render` | OpenGL renderer, see below |
 | `src/audio` | Mixer with direction, distance and echo, on top of WASAPI |
-| `src/client` | How it looks and sounds: places, bodies, animation, screen texts, menus |
+| `src/client` | How it looks and sounds: places, bodies, animation, screen texts, map, menus |
 
 Third-party code: GLFW (window and input), glad (loads OpenGL functions), doctest (tests).
 

@@ -1,13 +1,15 @@
 #include "speaker.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <utility>
 
 namespace client {
 namespace {
 
-// Open air, a tiled underground hall, and a yard between concrete walls.
-constexpr std::array<audio::Room, 3> rooms{{{0.7f, 0.65f, 0.045f}, {2.6f, 0.45f, 0.17f}, {1.7f, 0.55f, 0.09f}}};
+// A yard, a tiled underground hall, a yard between concrete walls, and open desert.
+constexpr std::array<audio::Room, place_count> rooms{{{0.7f, 0.65f, 0.045f}, {2.6f, 0.45f, 0.17f}, {1.7f, 0.55f, 0.09f}, {0.9f, 0.70f, 0.030f}}};
 
 }  // namespace
 
@@ -28,27 +30,37 @@ const audio::Clip* Speaker::any(Sound sound) {
     return chosen;
 }
 
-void Speaker::click(float volume) { mixer_.play({.clip = any(Sound::click), .everywhere = true, .volume = volume}); }
-
-void Speaker::update(Stage& stage, int level, float volume) {
+void Speaker::update(Stage& stage, const Mood& mood, float seconds) {
     const render::Scene& scene = stage.scene();
-    mixer_.set_volume(volume * volume);  // ears judge loudness roughly this way
+    const bool there = mood.level >= 0 && static_cast<std::size_t>(mood.level) < place_count;
+    const auto place = static_cast<std::size_t>(there ? mood.level : 0);
+    mixer_.set_volume(mood.volume * mood.volume);  // ears judge loudness roughly this way
     mixer_.set_listener({scene.camera.position, scene.camera.yaw});
     mixer_.set_muffled(0.55f * scene.gray);
-    if (level != level_) {
-        level_ = level;
+    if (mood.level != level_) {
+        level_ = mood.level;
         mixer_.stop_all();
-        if (level >= 0) {
-            mixer_.set_room(rooms[static_cast<std::size_t>(level)]);
+        if (there) {
+            mixer_.set_room(rooms[place]);
         }
     }
-    mixer_.loop(0, level < 0 ? nullptr : &bank_.places[static_cast<std::size_t>(level)], 1.0f - 0.5f * scene.dread);
-    mixer_.loop(1, &bank_.dread, level < 0 ? 0.0f : 0.75f * scene.dread * scene.dread);
+    mixer_.loop(0, there ? &bank_.places[place] : nullptr, 1.0f - 0.5f * scene.dread);
+    mixer_.loop(1, &bank_.dread, there ? 0.75f * scene.dread * scene.dread : 0.0f);
+
+    // The music. It steps back when something is behind the player, who has to listen then.
+    const bool menu = mood.menu || !there;
+    const float wanted = menu ? 0.0f : stage.heat();
+    heat_ += (wanted - heat_) * (1.0f - std::exp(-seconds / (wanted > heat_ ? 1.2f : 5.0f)));
+    const float music = mood.music * mood.music * 1.6f;
+    const float room = 1.0f - 0.75f * scene.dread;
+    mixer_.loop(2, &bank_.menu, menu ? music : 0.0f);
+    mixer_.loop(3, &bank_.calm, menu ? 0.0f : music * room);
+    mixer_.loop(4, &bank_.fight, menu ? 0.0f : music * room * heat_);
+
     for (const Cue& cue : stage.take_cues()) {
-        if (level < 0) {
-            continue;
+        if (there) {
+            mixer_.play({any(cue.sound), cue.position, cue.everywhere, cue.volume, cue.pitch, cue.delay});
         }
-        mixer_.play({any(cue.sound), cue.position, cue.everywhere, cue.volume, cue.pitch, cue.delay});
     }
 }
 

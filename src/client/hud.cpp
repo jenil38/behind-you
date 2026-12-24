@@ -1,9 +1,12 @@
+#include <utility>
+#include <vector>
 #include "client/hud.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <optional>
 
+#include "client/plan.hpp"
 #include "sim/level.hpp"
 
 namespace client {
@@ -52,6 +55,19 @@ float flat_distance(Vec3 a, Vec3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
 float ease(float low, float high, float x) {
     const float t = std::clamp((x - low) / (high - low), 0.0f, 1.0f);
     return t * t * (3 - 2 * t);
+}
+
+// The dark plates everything is written on.
+void panel(Overlay& draw, float x, float y, float width, float height, float u, float strength = 0.66f) {
+    draw.rectangle(x, y, width, height, {0.03f, 0.042f, 0.046f, strength}, 10 * u);
+}
+const char* kind_name(sim::MonsterKind kind) {
+    switch (kind) {
+        case sim::MonsterKind::crawler: return "CRAWLER";
+        case sim::MonsterKind::mimic: return "MIMIC";
+        case sim::MonsterKind::warden: return "WARDEN";
+        default: return "STALKER";
+    }
 }
 
 // In the order of the rules' job_spots.
@@ -120,6 +136,10 @@ struct Hud::Frame {
             s.x = w / 2 + std::sin(s.angle) * w * 0.40f;
             s.y = h / 2 - std::cos(s.angle) * h * 0.36f;
         }
+        // Not on top of the map, the team or the weapon.
+        const float below = h - s.y;
+        if (s.y < 420 * u || below < 330 * u) s.x = std::max(s.x, (s.y < 420 * u ? 460 : 540) * u);
+        if (below < 220 * u) s.x = std::min(s.x, w - 480 * u);
         return s;
     }
     std::string name(sim::PlayerId id) const { return upper(in.name_of(id)); }
@@ -186,8 +206,15 @@ void Hud::notice(const Input& in) {
 void Hud::markers(const Frame& f) {
     const float u = f.u;
     Overlay& draw = f.draw;
+    std::vector<std::pair<float, float>> taken;
     const auto point_at = [&](Vec3 where, Color color, const std::string& label, float progress = 0.0f) {
-        const Frame::Spot s = f.at_edge(f.find(where));
+        Frame::Spot s = f.at_edge(f.find(where));
+        // Two in the same direction stand above each other.
+        for (int tries = 0; tries < 5; ++tries) {
+            if (std::none_of(taken.begin(), taken.end(), [&](const auto& t) { return std::abs(t.first - s.x) < 84 * u && std::abs(t.second - s.y) < 66 * u; })) break;
+            s.y -= 68 * u;
+        }
+        taken.emplace_back(s.x, s.y);
         // Out of the way of the crosshair.
         const float middle = std::hypot(s.x - f.w / 2, s.y - f.h / 2) / (120 * u);
         color.a *= std::clamp(middle, 0.35f, 1.0f);
@@ -218,8 +245,19 @@ void Hud::markers(const Frame& f) {
             write(draw, e.x, e.y + 51 * u, 19 * u, metres(e.distance), faded(white, 0.8f), Align::center);
         } else if (s.on_screen) {
             const bool hidden = !sim::clear_line(f.level, f.eye, label.position - Vec3{0, 0.35f, 0});
-            const float strength = (hidden ? 0.40f : 0.95f) * (1.0f - 0.5f * ease(18.0f, 45.0f, s.distance));
-            write(draw, s.x, s.y - 26 * u, 22 * u, f.name(label.look), faded(color, strength), Align::center);
+            const float strength = (hidden ? 0.50f : 1.0f) * (1.0f - 0.4f * ease(25.0f, 60.0f, s.distance));
+            const auto who = std::find_if(f.view.team.begin(), f.view.team.end(), [&](const sim::PlayerStatus& p) { return p.id == label.look; });
+            const std::string name = f.name(label.look);
+            const float height = 25 * u;
+            const float width = std::max(draw.text_width(height, name) + 22 * u, 84 * u);
+            const float top = s.y - 48 * u;
+            panel(draw, s.x - width / 2, top, width, 40 * u, u, 0.62f * strength);
+            draw.text(s.x, top + 1 * u, height, name, faded(color, strength), Align::center);
+            if (who != f.view.team.end()) {
+                const float share = static_cast<float>(who->health) / sim::max_health;
+                draw.rectangle(s.x - width / 2 + 8 * u, top + 30 * u, width - 16 * u, 5 * u, {1, 1, 1, 0.20f * strength}, 2 * u);
+                draw.rectangle(s.x - width / 2 + 8 * u, top + 30 * u, (width - 16 * u) * share, 5 * u, faded(share > 0.35f ? color : red, strength), 2 * u);
+            }
         }
     }
 
@@ -235,7 +273,14 @@ void Hud::markers(const Frame& f) {
             draw.line(s.x + side * 9 * u, s.y - 8 * u, s.x, s.y, 4.5f * u, {0, 0, 0, 0.5f});
             draw.line(s.x + side * 9 * u, s.y - 8 * u, s.x, s.y, 3.0f * u, color);
         }
-        write(draw, s.x, s.y - 34 * u, 20 * u, "HUNTS " + f.name(m.target), color, Align::center);
+        const std::string words = "HUNTS " + f.name(m.target);
+        const float width = std::max(draw.text_width(24 * u, words), 90 * u) + 22 * u;
+        const float plate = s.y - 74 * u;
+        panel(draw, s.x - width / 2, plate, width, 60 * u, u, 0.66f);
+        draw.text(s.x, plate + 1 * u, 19 * u, kind_name(m.kind), red, Align::center);
+        draw.text(s.x, plate + 20 * u, 24 * u, words, color, Align::center);
+        draw.rectangle(s.x - width / 2 + 8 * u, plate + 49 * u, width - 16 * u, 5 * u, {1, 1, 1, 0.20f}, 2 * u);
+        draw.rectangle(s.x - width / 2 + 8 * u, plate + 49 * u, (width - 16 * u) * static_cast<float>(m.health) / 255.0f, 5 * u, red, 2 * u);
     }
 
     if (f.view.phase == Phase::playing) {
@@ -263,7 +308,7 @@ void Hud::markers(const Frame& f) {
                 for (std::size_t i = 0; i < f.view.jobs.size(); ++i) {
                     const sim::JobState& job = f.view.jobs[i];
                     if (job.progress == 255 || !job.active) continue;
-                    const std::string label = f.level.job == sim::JobKind::hold ? "PUMP " + std::to_string(i + 1)
+                    const std::string label = f.level.job == sim::JobKind::hold ? std::string(arena_info(f.view.level).machine) + " " + std::to_string(i + 1)
                                                                                 : std::string("BREAKER ") + breaker_names[i % breaker_names.size()];
                     point_at(job.position + Vec3{0, 1.5f, 0}, amber, label, static_cast<float>(job.progress) / 255.0f);
                 }
@@ -357,83 +402,198 @@ void Hud::middle(const Frame& f) {
     }
 }
 
+// Everybody and everything the player may know about, on a plan of the arena. A mimic
+// looks like the friend it copies here as well.
+void Hud::map_marks(const Frame& f, const Plan& plan, float size) const {
+    Overlay& draw = f.draw;
+    const float u = f.u * size;
+    const float margin = 9 * u;
+    const auto inside = [&](Vec3 at) { return std::pair{plan.across_inside(at, margin), plan.down_inside(at, margin)}; };
+    if (f.view.phase == Phase::playing) {
+        for (const sim::JobState& job : f.view.jobs) {
+            if (job.carrier != sim::no_player) continue;
+            const auto [x, y] = inside(job.position);
+            const bool done = job.progress == 255;
+            draw.diamond(x, y, 9 * u, {0, 0, 0, 0.8f});
+            draw.diamond(x, y, 6.5f * u, done ? green : job.active || f.level.job == sim::JobKind::carry ? amber : faded(amber, 0.4f));
+        }
+        if (f.level.job == sim::JobKind::carry) {
+            const auto [x, y] = inside(f.level.delivery);
+            draw.diamond(x, y, 10 * u, {0, 0, 0, 0.8f});
+            draw.diamond(x, y, 7.5f * u, white);
+        }
+    } else if (f.view.phase == Phase::leaving) {
+        const auto [x, y] = inside(f.level.exit);
+        const float grow = 1.0f + 0.25f * std::sin(time_ * 6.0f);
+        draw.diamond(x, y, 13 * u * grow, {0, 0, 0, 0.8f});
+        draw.diamond(x, y, 10 * u * grow, green);
+    }
+    for (const sim::MonsterState& m : f.view.monsters) {
+        if (m.shadow_only || m.action == sim::MonsterAction::dying) continue;
+        const auto [x, y] = inside(m.position);
+        const float r = (m.kind == sim::MonsterKind::warden ? 10 : 6.5f) * u;
+        draw.rectangle(x - r - 2 * u, y - r - 2 * u, 2 * r + 4 * u, 2 * r + 4 * u, ink::of_player(m.target), r + 2 * u);
+        draw.rectangle(x - r, y - r, 2 * r, 2 * r, red, r);
+    }
+    for (const Alarm& alarm : alarms_) {
+        const auto [x, y] = inside(alarm.position);
+        draw.arc(x, y, (10 + 16 * std::fmod(alarm.age * 1.6f, 1.0f)) * u, 3.5f * u, faded(red, 1.0f - ease(1.6f, 2.8f, alarm.age)));
+    }
+    for (const sim::CharacterState& c : f.view.characters) {
+        if (c.id == f.view.self) continue;
+        const auto [x, y] = inside(c.position);
+        const float r = 6.5f * u;
+        draw.rectangle(x - r - 2 * u, y - r - 2 * u, 2 * r + 4 * u, 2 * r + 4 * u, {0, 0, 0, 0.8f}, r + 2 * u);
+        draw.rectangle(x - r, y - r, 2 * r, 2 * r, ink::of_player(c.look), r);
+        if (c.down) {
+            draw.line(x - 6 * u, y - 6 * u, x + 6 * u, y + 6 * u, 4 * u, red);
+            draw.line(x - 6 * u, y + 6 * u, x + 6 * u, y - 6 * u, 4 * u, red);
+        }
+    }
+    // The player itself: an arrow with the direction it looks in.
+    const auto [x, y] = inside(f.eye);
+    const float yaw = f.in.stage.scene().camera.yaw;
+    const float ax = -std::sin(yaw);
+    const float ay = -std::cos(yaw);
+    for (const float width : {8.0f, 4.0f}) {
+        const Color color = width > 5 ? Color{0, 0, 0, 0.85f} : white;
+        for (const float side : {-1.0f, 1.0f}) {
+            draw.line(x + ax * 10 * u, y + ay * 10 * u, x - ax * 7 * u - ay * side * 7 * u, y - ay * 7 * u + ax * side * 7 * u, width * u, color);
+        }
+    }
+}
+
 void Hud::corners(const Frame& f) {
     const float u = f.u;
     Overlay& draw = f.draw;
-    const Color shade{0.01f, 0.012f, 0.012f, 0.62f};
-    const Color none{0.01f, 0.012f, 0.012f, 0.0f};
+    const float edge = 34 * u;
 
-    // Top left: what to do.
-    draw.fade(0, 34 * u, 620 * u, 122 * u, shade, none);
-    const std::string number = "LEVEL " + std::to_string(f.view.level + 1) + " OF " + std::to_string(sim::levels().size());
-    write(draw, 46 * u, 42 * u, 22 * u, number + "   " + upper(f.level.name), dim);
+    // Top left: where everybody is, and what to do.
+    const float map_w = 300 * u;
+    const float map_h = 236 * u;
+    panel(draw, edge, edge, map_w, map_h, u, 0.78f);
+    const Plan plan = Plan::around(f.level, edge + 6 * u, edge + 6 * u, map_w - 12 * u, map_h - 12 * u, 4.6f * u, f.eye);
+    draw_plan(draw, f.level, plan, arena_info(f.view.level).ground, 0.85f);
+    map_marks(f, plan, 1.0f);
+
     const std::string goal = f.view.phase == Phase::leaving ? "Get to the exit together"
                              : f.view.phase == Phase::boss  ? "Kill the Warden"
                                                             : f.level.goal;
-    write(draw, 46 * u, 66 * u, 36 * u, goal, white);
-    float x = 46 * u;
-    for (std::size_t i = 0; i < f.view.jobs.size(); ++i) {
-        const sim::JobState& job = f.view.jobs[i];
+    const std::string number = "ARENA " + std::to_string(f.view.level + 1) + "   " + upper(f.level.name);
+    const float top = edge + map_h + 10 * u;
+    const float wide = std::max({map_w, draw.text_width(31 * u, goal) + 32 * u, draw.text_width(21 * u, number) + 32 * u});
+    panel(draw, edge, top, wide, 100 * u, u);
+    draw.text(edge + 16 * u, top + 8 * u, 21 * u, number, amber);
+    draw.text(edge + 16 * u, top + 31 * u, 31 * u, goal, white);
+    const auto count = static_cast<float>(std::max<std::size_t>(f.view.jobs.size(), 1));
+    const float piece = (wide - 32 * u - 6 * u * (count - 1)) / count;
+    float x = edge + 16 * u;
+    for (const sim::JobState& job : f.view.jobs) {
         const bool done = job.progress == 255;
-        draw.rectangle(x, 116 * u, 64 * u, 10 * u, {0, 0, 0, 0.5f}, 2 * u);
+        draw.rectangle(x, top + 76 * u, piece, 10 * u, {1, 1, 1, 0.14f}, 4 * u);
         const float share = done ? 1.0f : static_cast<float>(job.progress) / 255.0f;
-        if (share > 0.0f) draw.rectangle(x + 2 * u, 118 * u, 60 * u * share, 6 * u, done ? green : amber, u);
-        if (job.carrier != sim::no_player) draw.rectangle(x + 2 * u, 118 * u, 60 * u, 6 * u, faded(ink::of_player(job.carrier), 0.8f), u);
-        x += 72 * u;
+        if (job.carrier != sim::no_player) {
+            draw.rectangle(x, top + 76 * u, piece, 10 * u, faded(ink::of_player(job.carrier), 0.85f), 4 * u);
+        } else if (share > 0.0f) {
+            draw.rectangle(x, top + 76 * u, piece * share, 10 * u, done ? green : amber, 4 * u);
+        }
+        x += piece + 6 * u;
     }
 
     // Bottom left: the team, with the player itself last and largest.
-    const float bottom = f.h - 48 * u;
-    float y = bottom - 74 * u;
+    const float bottom = f.h - edge;
+    float y = bottom - 104 * u;
     for (auto it = f.view.team.rbegin(); it != f.view.team.rend(); ++it) {
         if (it->id == f.in.me) continue;
-        y -= 40 * u;
-        draw.fade(0, y - 3 * u, 470 * u, 34 * u, shade, none);
+        y -= 52 * u;
         const Color color = ink::of_player(it->id);
-        draw.rectangle(46 * u, y, 6 * u, 28 * u, color, 2 * u);
-        write(draw, 64 * u, y + 1 * u, 25 * u, f.name(it->id), it->down ? dim : white);
+        panel(draw, edge, y, 330 * u, 46 * u, u);
+        draw.rectangle(edge + 10 * u, y + 9 * u, 28 * u, 28 * u, it->down ? faded(red, 0.7f + 0.3f * std::sin(time_ * 6.0f)) : color, 14 * u);
+        draw.text(edge + 24 * u, y + 9 * u, 25 * u, f.name(it->id).substr(0, 1), {0.05f, 0.06f, 0.06f, 1}, Align::center);
+        draw.text(edge + 50 * u, y + 4 * u, 26 * u, f.name(it->id), it->down ? dim : white);
         if (it->down) {
-            const float blink = 0.7f + 0.3f * std::sin(time_ * 6.0f);
-            write(draw, 236 * u, y + 1 * u, 25 * u, it->revive > 0 ? "GETTING UP" : "DOWN", faded(it->revive > 0 ? green : red, blink));
-        } else {
-            draw.rectangle(236 * u, y + 11 * u, 140 * u, 7 * u, {0, 0, 0, 0.55f}, 2 * u);
-            const float share = static_cast<float>(it->health) / sim::max_health;
-            draw.rectangle(236 * u, y + 11 * u, 140 * u * share, 7 * u, share > 0.35f ? white : red, 2 * u);
+            draw.text(edge + 316 * u, y + 5 * u, 24 * u, it->revive > 0 ? "GETTING UP" : "DOWN", it->revive > 0 ? green : red, Align::right);
         }
+        const float share = it->down ? static_cast<float>(it->revive) / 255.0f : static_cast<float>(it->health) / sim::max_health;
+        draw.rectangle(edge + 50 * u, y + 33 * u, 266 * u, 6 * u, {1, 1, 1, 0.16f}, 3 * u);
+        draw.rectangle(edge + 50 * u, y + 33 * u, 266 * u * share, 6 * u, it->down ? green : share > 0.35f ? color : red, 3 * u);
     }
     if (f.status) {
         const float share = std::clamp(health_ / sim::max_health, 0.0f, 1.0f);
-        const Color color = f.status->down || f.status->health <= 35 ? red : white;
-        draw.fade(0, bottom - 66 * u, 520 * u, 74 * u, shade, none);
-        draw.rectangle(46 * u, bottom - 58 * u, 6 * u, 58 * u, ink::of_player(f.in.me), 2 * u);
-        write(draw, 66 * u, bottom - 64 * u, 66 * u, std::to_string(f.status->health), color);
-        write(draw, 186 * u, bottom - 52 * u, 24 * u, f.name(f.in.me), dim);
-        draw.rectangle(186 * u, bottom - 19 * u, 260 * u, 10 * u, {0, 0, 0, 0.55f}, 2 * u);
-        draw.rectangle(186 * u, bottom - 19 * u, 260 * u * share, 10 * u, color, 2 * u);
-    }
-
-    // Bottom right: the weapon, or what is in hand instead.
-    const float right = f.w - 46 * u;
-    if (f.status && !f.status->down) {
-        draw.fade(right - 380 * u, bottom - 66 * u, 380 * u + 46 * u, 74 * u, none, shade);
-        if (f.me && f.me->carrying) {
-            write(draw, right, bottom - 62 * u, 36 * u, "CARRYING FUEL", amber, Align::right);
-            write(draw, right, bottom - 24 * u, 24 * u, "You cannot shoot.  R  put it down", white, Align::right);
-        } else if (f.view.reloading) {
-            write(draw, right, bottom - 52 * u, 42 * u, "RELOADING", dim, Align::right);
-        } else {
-            const float small = write(draw, right, bottom - 36 * u, 32 * u, " / " + std::to_string(sim::magazine_size), dim, Align::right);
-            write(draw, right - small, bottom - 64 * u, 66 * u, std::to_string(f.view.ammo), f.view.ammo <= 6 ? red : white, Align::right);
+        const bool weak = f.status->down || f.status->health <= 35;
+        const Color own = ink::of_player(f.in.me);
+        const float t = bottom - 96 * u;
+        panel(draw, edge, t, 430 * u, 96 * u, u, 0.74f);
+        if (weak) draw.outline(edge, t, 430 * u, 96 * u, 3 * u, faded(red, 0.55f + 0.45f * std::sin(time_ * 7.0f)), 10 * u);
+        draw.rectangle(edge + 14 * u, t + 16 * u, 7 * u, 64 * u, own, 3 * u);
+        write(draw, edge + 36 * u, t + 8 * u, 74 * u, std::to_string(f.status->health), weak ? red : white);
+        draw.text(edge + 160 * u, t + 13 * u, 28 * u, f.name(f.in.me), own);
+        // Ten pieces, so that a glance is enough.
+        for (int i = 0; i < 10; ++i) {
+            const float left = edge + (160 + 25.4f * static_cast<float>(i)) * u;
+            const float full = std::clamp(share * 10.0f - static_cast<float>(i), 0.0f, 1.0f);
+            draw.rectangle(left, t + 54 * u, 21 * u, 22 * u, {1, 1, 1, 0.14f}, 4 * u);
+            if (full > 0.03f) draw.rectangle(left, t + 54 * u, 21 * u * full, 22 * u, weak ? red : green, 4 * u);
         }
     }
 
+    // Bottom right: the weapon, or what is in hand instead.
+    const float right = f.w - edge;
+    if (f.status && !f.status->down) {
+        const float t = bottom - 96 * u;
+        const float left = right - 380 * u;
+        panel(draw, left, t, 380 * u, 96 * u, u, 0.74f);
+        if (f.me && f.me->carrying) {
+            draw.text(left + 18 * u, t + 10 * u, 40 * u, "CARRYING FUEL", amber);
+            draw.text(left + 18 * u, t + 56 * u, 25 * u, "You cannot shoot.  R  put it down", white);
+        } else {
+            const bool low = f.view.ammo <= 6;
+            if (f.view.reloading) {
+                draw.text(left + 18 * u, t + 14 * u, 42 * u, "RELOADING", amber);
+            } else {
+                const float w = write(draw, left + 18 * u, t + 2 * u, 66 * u, std::to_string(f.view.ammo), low ? red : white);
+                draw.text(left + 26 * u + w, t + 28 * u, 32 * u, "/ " + std::to_string(sim::magazine_size), dim);
+                draw.text(right - 18 * u, t + 26 * u, 28 * u, low ? "R  RELOAD" : "RIFLE", low ? red : dim, Align::right);
+            }
+            const float step = 344 * u / static_cast<float>(sim::magazine_size);
+            for (int i = 0; i < sim::magazine_size; ++i) {
+                const bool there = i < f.view.ammo && !f.view.reloading;
+                draw.rectangle(left + 18 * u + step * static_cast<float>(i), t + 70 * u, step * 0.62f, 15 * u, there ? (low ? red : amber) : Color{1, 1, 1, 0.16f}, 2 * u);
+            }
+        }
+        draw.text(right - 6 * u, t - 30 * u, 23 * u, "TAB  map", faded(white, 0.55f), Align::right);
+    }
+
     // Top right: what has happened to the others.
-    y = 46 * u;
+    y = edge;
     for (const Line& line : lines_) {
         const float strength = 1.0f - ease(4.5f, 6.0f, line.age);
-        write(draw, right, y, 26 * u, line.text, faded(line.color, strength), Align::right);
-        y += 34 * u;
+        const float width = draw.text_width(26 * u, line.text) + 28 * u;
+        panel(draw, right - width, y, width, 36 * u, u, 0.60f * strength);
+        draw.text(right - 14 * u, y + 3 * u, 26 * u, line.text, faded(line.color, strength), Align::right);
+        y += 42 * u;
     }
+}
+
+// While Tab is held: the whole arena, and how everybody is doing.
+void Hud::big_map(const Frame& f) {
+    const float u = f.u;
+    Overlay& draw = f.draw;
+    draw.rectangle(0, 0, f.w, f.h, {0.02f, 0.028f, 0.03f, 0.72f});
+    const float x = f.w / 2;
+    write(draw, x, 34 * u, 60 * u, upper(f.level.name), white, Align::center);
+    write(draw, x, 98 * u, 30 * u, f.level.goal, amber, Align::center);
+    const float wide = std::min(1120 * u, f.w - 80 * u);
+    const float tall = 640 * u;
+    const float across = f.level.high.x - f.level.low.x;
+    const float deep = f.level.high.z - f.level.low.z;
+    const float scale = std::min(wide / across, tall / deep);
+    const float left = x - across * scale / 2;
+    panel(draw, left - 10 * u, 146 * u, across * scale + 20 * u, deep * scale + 20 * u, u, 0.95f);
+    const Plan plan = Plan::whole(f.level, left, 156 * u, across * scale, deep * scale);
+    draw_plan(draw, f.level, plan, arena_info(f.view.level).ground);
+    map_marks(f, plan, 1.6f);
+    team_table(f, 176 * u + deep * scale);
 }
 
 void Hud::boss_bar(const Frame& f) {
@@ -443,6 +603,7 @@ void Hud::boss_bar(const Frame& f) {
     const float u = f.u;
     const float x = f.w / 2;
     const auto boss = std::find_if(f.view.monsters.begin(), f.view.monsters.end(), [](const sim::MonsterState& m) { return m.kind == sim::MonsterKind::warden; });
+    panel(f.draw, x - 330 * u, 28 * u, 660 * u, 116 * u, u);
     write(f.draw, x, 40 * u, 34 * u, "THE WARDEN", white, Align::center);
     f.draw.rectangle(x - 300 * u, 84 * u, 600 * u, 14 * u, {0, 0, 0, 0.6f}, 3 * u);
     if (boss == f.view.monsters.end()) {
@@ -491,17 +652,15 @@ void Hud::banners(const Frame& f) {
         case Phase::briefing: {
             if (!f.in.playing) break;  // the menu is in the same place
             const float strength = ease(0.0f, 0.6f, phase_age_) * ease(0.0f, 0.8f, static_cast<float>(f.view.phase_ticks) / sim::ticks_per_second);
-            draw.fade(0, 0, f.w * 0.80f, f.h, {0.008f, 0.010f, 0.010f, 0.88f * strength}, {0.008f, 0.010f, 0.010f, 0.0f});
+            draw.fade(0, 0, f.w * 0.80f, f.h, {0.02f, 0.028f, 0.03f, 0.82f * strength}, {0.008f, 0.010f, 0.010f, 0.0f});
             const float l = 120 * u;
-            write(draw, l, f.h * 0.24f, 34 * u, "LEVEL " + std::to_string(f.view.level + 1), faded(amber, strength));
+            write(draw, l, f.h * 0.24f, 34 * u, "ARENA " + std::to_string(f.view.level + 1), faded(amber, strength));
             write(draw, l, f.h * 0.24f + 36 * u, 118 * u, upper(f.level.name), faded(white, strength));
             write(draw, l, f.h * 0.24f + 168 * u, 42 * u, f.level.goal, faded(white, strength));
             const char* tell = f.level.tell == sim::Tell::shadow    ? "Yours still throws a shadow. Watch the ground."
                                : f.level.tell == sim::Tell::ripples ? "Yours still moves the water. Watch for ripples."
                                                                     : "Lightning shows yours for a moment.";
-            const char* extra = f.view.level == 0   ? "Point at a monster and press the right mouse button to warn whoever it hunts."
-                                : f.view.level == 1 ? "Two of the same friend? One of them is not your friend."
-                                                    : "Two breakers at the same moment: split up, but not too far.";
+            const char* extra = arena_info(f.view.level).tip;
             float y = f.h * 0.24f + 262 * u;
             for (const char* line : {"You cannot see the monster that hunts you. Your team can.", tell, extra}) {
                 draw.diamond(l + 7 * u, y + 17 * u, 6 * u, faded(amber, strength));
@@ -524,6 +683,7 @@ void Hud::banners(const Frame& f) {
                 ++standing;
                 there += flat_distance(c.position, f.level.exit) < sim::exit_reach;
             }
+            panel(draw, x - 220 * u, 30 * u, 440 * u, 100 * u, u);
             write(draw, x, 40 * u, 46 * u, "GET TO THE EXIT", green, Align::center);
             write(draw, x, 88 * u, 28 * u, std::to_string(there) + " of " + std::to_string(standing) + " there", white, Align::center);
             break;
@@ -536,7 +696,7 @@ void Hud::banners(const Frame& f) {
             const float strength = ease(0.0f, 0.8f, phase_age_);
             draw.rectangle(0, 0, f.w, f.h, {0.008f, 0.010f, 0.010f, 0.80f * strength});
             const float y = f.h * 0.20f;
-            write(draw, x, y, 120 * u, lost ? "NOBODY LEFT STANDING" : won ? "YOU ALL MADE IT" : "LEVEL CLEARED", faded(lost ? red : won ? amber : white, strength), Align::center);
+            write(draw, x, y, 120 * u, lost ? "NOBODY LEFT STANDING" : won ? "YOU ALL MADE IT" : "ARENA CLEARED", faded(lost ? red : won ? amber : white, strength), Align::center);
             const std::string next = lost  ? "Trying again in " + std::to_string(left)
                                      : won ? "The Warden is dead. A harder round starts in " + std::to_string(left)
                                            : "Next: " + std::string(sim::levels()[std::min<std::size_t>(f.view.level + 1u, sim::levels().size() - 1)].name) + " in " + std::to_string(left);
@@ -594,6 +754,10 @@ void Hud::draw(Overlay& overlay, const Input& input) {
         }
         corners(f);
         boss_bar(f);
+        if (map_open_ && input.playing) {
+            big_map(f);
+            return;
+        }
     } else if (f.view.phase == Phase::briefing && input.playing) {
         middle(f);
     }
@@ -605,8 +769,10 @@ void Hud::draw_loading(Overlay& draw, render::Size size, int level, float progre
     const float h = static_cast<float>(size.height);
     const float u = h / 1080.0f;
     const sim::Level& place = sim::levels()[static_cast<std::size_t>(level)];
-    draw.rectangle(0, 0, w, h, {0.012f, 0.014f, 0.014f, 1.0f});
-    write(draw, 120 * u, h * 0.24f, 34 * u, "LEVEL " + std::to_string(level + 1), amber);
+    draw.rectangle(0, 0, w, h, {0.03f, 0.042f, 0.046f, 1.0f});
+    const Plan plan = Plan::whole(place, w - 1010 * u, h / 2 - 330 * u, 890 * u, 620 * u);
+    draw_plan(draw, place, plan, arena_info(level).ground, 0.55f);
+    write(draw, 120 * u, h * 0.24f, 34 * u, "ARENA " + std::to_string(level + 1), amber);
     write(draw, 120 * u, h * 0.24f + 36 * u, 118 * u, upper(place.name), white);
     write(draw, 120 * u, h * 0.24f + 168 * u, 42 * u, place.goal, white);
     draw.rectangle(120 * u, h - 120 * u, w - 240 * u, 4 * u, {1, 1, 1, 0.12f}, 2 * u);

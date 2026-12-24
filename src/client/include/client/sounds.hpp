@@ -41,6 +41,10 @@ enum class Sound : std::uint8_t {
     cleared,
     failed,
     won,
+    begin,         // the arena is open
+    hit,           // you hit something
+    kill,          // you killed something
+    hover,         // another row of a menu
     click,
     count,
 };

@@ -14,6 +14,7 @@ struct Settings {
     bool fullscreen = true;
     float sensitivity = 0.5f;  // 0 to 1
     float volume = 0.8f;
+    float music = 0.6f;
     int bots = 2;
 
     static Settings load();

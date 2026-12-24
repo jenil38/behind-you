@@ -13,6 +13,8 @@
 
 namespace client {
 
+struct Plan;
+
 // Colours of the screen texts.
 namespace ink {
 inline constexpr render::Color white{0.94f, 0.95f, 0.92f, 1.0f};
@@ -43,6 +45,7 @@ public:
         std::string invitation;   // how friends can join, while there is still room
     };
     void draw(render::Overlay& overlay, const Input& input);
+    void open_map(bool open) { map_open_ = open; }
 
     // A full screen for the time before a level can be seen.
     static void draw_loading(render::Overlay& overlay, render::Size size, int level, float progress);
@@ -64,6 +67,8 @@ private:
     void markers(const Frame& f);
     void middle(const Frame& f);
     void corners(const Frame& f);
+    void map_marks(const Frame& f, const Plan& plan, float size) const;
+    void big_map(const Frame& f);
     void boss_bar(const Frame& f);
     void banners(const Frame& f);
     static void team_table(const Frame& f, float y);
@@ -79,6 +84,7 @@ private:
     float health_ = 100.0f;
     float time_ = 0.0f;
     bool monster_seen_ = false;
+    bool map_open_ = false;
 };
 
 }  // namespace client

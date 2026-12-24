@@ -37,7 +37,7 @@ struct Play {
 // from its thread while the sound card's thread calls mix(). Clips have to outlive it.
 class Mixer {
 public:
-    static constexpr std::size_t loop_count = 4;
+    static constexpr std::size_t loop_count = 6;
 
     void play(const Play& what);
     // Keeps a clip going round, fading to this volume. Changing the clip fades over.

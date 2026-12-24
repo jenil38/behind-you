@@ -149,6 +149,10 @@ and duller, because the head is in the way. What is behind sounds duller in both
 
 **Echo** is eight delays of different lengths that feed into each other.
 
+**Music** is three loops of exactly the same length, on the same chords. All of them always run, and the game only
+changes how loud each one is, so a fight can fade in on the beat. It steps back when something is behind you, because
+then listening matters more. Low notes are equal in both ears: small speakers would add them up to nothing otherwise.
+
 ## C++ habits used throughout
 
 - **RAII:** an object acquires a resource in its constructor and releases it in its destructor, like

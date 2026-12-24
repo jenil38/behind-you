@@ -14,12 +14,20 @@ class Speaker {
 public:
     explicit Speaker(SoundBank bank);
 
-    // `level` is the place that is shown, or -1 for silence around the player.
-    void update(Stage& stage, int level, float volume);
-    void click(float volume = 1.0f);
+    struct Mood {
+        int level = -1;     // the place that is shown, or -1 for silence around the player
+        bool menu = false;  // nobody is playing
+        float volume = 1.0f;  // of everything
+        float music = 1.0f;
+    };
+    void update(Stage& stage, const Mood& mood, float seconds);
+    // For the menus.
+    void hover() { play_flat(Sound::hover); }
+    void click() { play_flat(Sound::click); }
 
 private:
     const audio::Clip* any(Sound sound);
+    void play_flat(Sound sound) { mixer_.play({.clip = any(sound), .everywhere = true}); }
 
     SoundBank bank_;
     audio::Mixer mixer_;
@@ -27,6 +35,7 @@ private:
     std::minstd_rand random_{7};
     std::array<const audio::Clip*, static_cast<std::size_t>(Sound::count)> last_{};
     int level_ = -2;
+    float heat_ = 0.0f;  // how much of a fight the music is in
 };
 
 }  // namespace client

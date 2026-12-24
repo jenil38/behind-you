@@ -56,6 +56,7 @@ Settings Settings::load() {
         if (key == "fullscreen") s.fullscreen = value != "0";
         if (key == "sensitivity") read(value, s.sensitivity, 0.0f, 1.0f);
         if (key == "volume") read(value, s.volume, 0.0f, 1.0f);
+        if (key == "music") read(value, s.music, 0.0f, 1.0f);
         if (key == "bots") read(value, s.bots, 0, 3);
     }
     return s;
@@ -64,7 +65,7 @@ Settings Settings::load() {
 void Settings::save() const {
     std::ofstream out(file());
     out << "name " << name << "\naddress " << address << "\nquality " << static_cast<int>(quality) << "\nfullscreen "
-        << fullscreen << "\nsensitivity " << sensitivity << "\nvolume " << volume << "\nbots " << bots << '\n';
+        << fullscreen << "\nsensitivity " << sensitivity << "\nvolume " << volume << "\nmusic " << music << "\nbots " << bots << '\n';
 }
 
 }  // namespace client

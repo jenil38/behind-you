@@ -58,6 +58,8 @@ public:
     const render::Scene& scene() const;
     render::Scene& scene();
     std::vector<Cue> take_cues();
+    // 0 to 1: how much of a fight is going on.
+    float heat() const;
     // Everybody who looks like a teammate.
     const std::vector<Label>& labels() const;
     // Of the last blow, seen by the player: 0 ahead, positive to the left.

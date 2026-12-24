@@ -128,9 +128,12 @@ void Game::frame(float seconds) {
         backdrop(seconds);
         menu();
     }
-    speaker_->update(*stage_, heard_level_, settings_.volume);
-    if (ui_.touched()) {
+    speaker_->update(*stage_, {.level = heard_level_, .menu = !session_, .volume = settings_.volume, .music = settings_.music}, seconds);
+    const bool moved = ui_.moved();
+    if (ui_.pressed()) {
         speaker_->click();
+    } else if (moved) {
+        speaker_->hover();
     }
     frame_times_[frames_++ % frame_times_.size()] = seconds;
     if (show_timing_) {
@@ -140,7 +143,7 @@ void Game::frame(float seconds) {
 
 void Game::draw_timing(render::Size size) {
     const float u = static_cast<float>(size.height) / 1080.0f;
-    float y = 200 * u;
+    float y = 440 * u;
     const auto write = [&](float height, render::Color color, const char* format, auto... values) {
         char line[96];
         std::snprintf(line, sizeof(line), format, values...);
@@ -198,6 +201,7 @@ void Game::play(float seconds) {
     session_->show(*stage_, seconds);
     if (there) {
         renderer_->draw(stage_->scene(), size);
+        hud_.open_map(window_.key_down(Key::tab));
         session_->show(hud_, overlay_, *stage_, size, !paused, invitation_, seconds);
     } else {
         Hud::draw_loading(overlay_, size, view->level, levels_.progress());
@@ -384,6 +388,7 @@ void Game::page_options() {
     }
     ui_.slider("Mouse speed", settings_.sensitivity);
     ui_.slider("Sound", settings_.volume);
+    ui_.slider("Music", settings_.music, "It gets quieter by itself when something is behind you");
     const bool back = ui_.button("Back") || window_.key_pressed(Key::escape);
     ui_.end();
     if (back) {

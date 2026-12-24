@@ -39,8 +39,9 @@ public:
 
     // Back to the first row, for a new page.
     void reset() { chosen_ = heard_ = 0; }
-    // True once after another row was chosen or something was pressed.
-    bool touched() { return std::exchange(touched_, false); }
+    // True once after another row was chosen, or after something was pressed.
+    bool moved() { return std::exchange(moved_, false); }
+    bool pressed() { return std::exchange(pressed_, false); }
     float y() const { return y_; }
 
 private:
@@ -61,7 +62,8 @@ private:
     int index_ = 0;
     int chosen_ = 0;
     int heard_ = 0;
-    bool touched_ = false;
+    bool moved_ = false;
+    bool pressed_ = false;
     bool dragging_ = false;
     std::string note_;
     std::string typed_;
