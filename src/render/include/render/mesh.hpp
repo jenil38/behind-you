@@ -2,11 +2,13 @@
 
 #include <span>
 
+#include "math/vec3.hpp"
+
 namespace render {
 
 struct Vertex {
-    float position[3];
-    float color[3];
+    math::Vec3 position;
+    math::Vec3 normal;  // which way the surface faces, for lighting
 };
 
 // Triangles stored on the GPU.

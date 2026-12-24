@@ -20,5 +20,5 @@ add_test(NAME server COMMAND server_tests)
 
 # Needs a GPU driver. Uses a hidden window.
 add_executable(render_tests main.cpp render_tests.cpp)
-target_link_libraries(render_tests PRIVATE arena_options doctest render glad)
+target_link_libraries(render_tests PRIVATE arena_options doctest game_view glad)
 add_test(NAME render COMMAND render_tests)

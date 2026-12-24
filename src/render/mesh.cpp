@@ -18,7 +18,7 @@ Mesh::Mesh(std::span<const Vertex> vertices) : vertex_count_(static_cast<int>(ve
                           reinterpret_cast<const void*>(offsetof(Vertex, position)));
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                          reinterpret_cast<const void*>(offsetof(Vertex, color)));
+                          reinterpret_cast<const void*>(offsetof(Vertex, normal)));
     glEnableVertexAttribArray(1);
     glBindVertexArray(0);
 }

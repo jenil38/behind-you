@@ -1,5 +1,8 @@
 # Arena: Roadmap
 
+**Status:** M0 to M7 are built and tested. Left in M8: a playtest by two people on two computers, and a
+demo video.
+
 A small 3D multiplayer arena shooter with a self-written renderer, ECS and networking layer.
 
 **Finished means:** two people on two machines play a full match for 10 minutes, without a crash,
@@ -34,7 +37,7 @@ with no window, so the game rules have to run without one. It also makes them ea
 | Build | CMake, C++20 | Industry standard; each module is its own target |
 | Graphics | OpenGL 4.3 core | Close to the 3.3 that most tutorials teach, plus built-in debug messages |
 | Window and GL loading | GLFW, GLAD | Plumbing only; the renderer itself is ours |
-| Maths | Write the key matrices by hand once, then use GLM | Understand it, then use the tested version |
+| Maths | Own small library | About 160 lines cover what the game needs, so GLM was not worth adding |
 | Sockets | Raw Winsock behind a small wrapper | Hiding it behind a library would hide what this project is meant to show |
 | Server concurrency | One thread, non-blocking sockets | No locks or races; plenty for 4 players |
 | Weapons | Visible moving projectiles, not instant-hit | They are natural ECS entities and avoid lag compensation |
@@ -43,7 +46,7 @@ with no window, so the game rules have to run without one. It also makes them ea
 
 ## Milestones
 
-Hours are estimates for someone new to C++. They are guesses until M1 gives a real pace.
+Hours are the original estimates for someone new to C++ writing it all by hand.
 
 | # | Milestone | Done when | Hours |
 |---|---|---|---|

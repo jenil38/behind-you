@@ -34,6 +34,8 @@ public:
 
     bool should_close() const;
     void poll_events();
+    // Shows the finished frame, then waits for the screen to be ready for the
+    // next one. Read input straight after this to keep it fresh.
     void swap_buffers();
 
     Size framebuffer_size() const;
@@ -54,6 +56,8 @@ private:
     bool captured_ = false;
     double last_x_ = 0.0;
     double last_y_ = 0.0;
+    double refresh_interval_ = 0.0;
+    double last_refresh_ = 0.0;
 };
 
 }  // namespace render

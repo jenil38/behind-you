@@ -4,12 +4,32 @@
 // glad must come before GLFW, which would otherwise include the system GL header.
 #include <GLFW/glfw3.h>
 
+#include <algorithm>
+#include <chrono>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <thread>
+
+#define NOMINMAX
+#include <windows.h>
+#include <timeapi.h>
 
 namespace render {
 namespace {
+
+// The fastest connected monitor, since the window can be moved between them.
+int highest_refresh_rate() {
+    int count = 0;
+    GLFWmonitor** monitors = glfwGetMonitors(&count);
+    int highest = 60;
+    for (int i = 0; i < count; ++i) {
+        if (const GLFWvidmode* mode = glfwGetVideoMode(monitors[i])) {
+            highest = std::max(highest, mode->refreshRate);
+        }
+    }
+    return highest;
+}
 
 std::string glfw_error(const std::string& what) {
     const char* detail = nullptr;
@@ -66,6 +86,8 @@ Window::Window(const WindowOptions& options) {
         throw std::runtime_error("Could not load the OpenGL functions");
     }
     glfwSwapInterval(1);
+    refresh_interval_ = 1.0 / highest_refresh_rate();
+    timeBeginPeriod(1);  // sleep in steps of 1 ms, not 16
 
 #ifndef NDEBUG
     glEnable(GL_DEBUG_OUTPUT);
@@ -75,13 +97,26 @@ Window::Window(const WindowOptions& options) {
 }
 
 Window::~Window() {
+    timeEndPeriod(1);
     glfwDestroyWindow(handle_);
     glfwTerminate();
 }
 
 bool Window::should_close() const { return glfwWindowShouldClose(handle_) != 0; }
 void Window::poll_events() { glfwPollEvents(); }
-void Window::swap_buffers() { glfwSwapBuffers(handle_); }
+
+void Window::swap_buffers() {
+    glfwSwapBuffers(handle_);
+    // Some drivers (Intel's here) wait for the refresh in a busy loop, using a
+    // whole CPU core. Sleep through most of the wait and leave them the last bit.
+    constexpr double margin = 0.003;
+    const double wait = last_refresh_ + refresh_interval_ - margin - glfwGetTime();
+    if (wait > 0.0) {
+        std::this_thread::sleep_for(std::chrono::duration<double>(wait));
+    }
+    glFinish();
+    last_refresh_ = glfwGetTime();
+}
 
 Size Window::framebuffer_size() const {
     Size size;

@@ -68,15 +68,23 @@ target_include_directories(client_core PUBLIC src/client_core/include)
 target_link_libraries(client_core PUBLIC net PRIVATE arena_options)
 
 add_library(render STATIC
-    src/render/frame.cpp
+    src/render/box_renderer.cpp
     src/render/mesh.cpp
+    src/render/overlay.cpp
     src/render/shader.cpp
     src/render/window.cpp)
 target_include_directories(render PUBLIC src/render/include)
-target_link_libraries(render PRIVATE arena_options glad glfw)
+target_link_libraries(render PUBLIC math PRIVATE arena_options glad glfw winmm)
+
+# Everything the player sees, separate from main so tests can draw it.
+add_library(game_view STATIC
+    src/client/hud.cpp
+    src/client/scene.cpp)
+target_include_directories(game_view PUBLIC src/client/include)
+target_link_libraries(game_view PUBLIC client_core render ecs PRIVATE arena_options)
 
 add_executable(client src/client/main.cpp)
-target_link_libraries(client PRIVATE arena_options sim render)
+target_link_libraries(client PRIVATE arena_options game_view)
 
 add_executable(server src/server/main.cpp)
 target_link_libraries(server PRIVATE arena_options server_core winmm)

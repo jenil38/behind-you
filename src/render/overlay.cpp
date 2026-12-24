@@ -1,0 +1,136 @@
+#include "render/overlay.hpp"
+
+#include <glad/gl.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace render {
+namespace {
+
+constexpr const char* vertex_source = R"(#version 430 core
+layout(location = 0) in vec2 position;
+layout(location = 1) in vec4 color;
+uniform float width;
+uniform float height;
+out vec4 vertex_color;
+void main() {
+    gl_Position = vec4(position.x / width * 2.0 - 1.0, 1.0 - position.y / height * 2.0, 0.0, 1.0);
+    vertex_color = color;
+})";
+
+constexpr const char* fragment_source = R"(#version 430 core
+in vec4 vertex_color;
+out vec4 pixel;
+void main() { pixel = vertex_color; })";
+
+// ' ' to 'Z'. Five columns per character, lowest bit at the top.
+using Glyph = std::array<std::uint8_t, 5>;
+constexpr std::array<Glyph, 'Z' - ' ' + 1> font{{
+    {0x00, 0x00, 0x00, 0x00, 0x00}, {0x00, 0x00, 0x5F, 0x00, 0x00},  // space !
+    {0x00, 0x07, 0x00, 0x07, 0x00}, {0x14, 0x7F, 0x14, 0x7F, 0x14},  // " #
+    {0x24, 0x2A, 0x7F, 0x2A, 0x12}, {0x23, 0x13, 0x08, 0x64, 0x62},  // $ %
+    {0x36, 0x49, 0x56, 0x20, 0x50}, {0x00, 0x00, 0x07, 0x00, 0x00},  // & '
+    {0x00, 0x1C, 0x22, 0x41, 0x00}, {0x00, 0x41, 0x22, 0x1C, 0x00},  // ( )
+    {0x2A, 0x1C, 0x7F, 0x1C, 0x2A}, {0x08, 0x08, 0x3E, 0x08, 0x08},  // * +
+    {0x00, 0x40, 0x30, 0x00, 0x00}, {0x08, 0x08, 0x08, 0x08, 0x08},  // , -
+    {0x00, 0x60, 0x60, 0x00, 0x00}, {0x20, 0x10, 0x08, 0x04, 0x02},  // . /
+    {0x3E, 0x51, 0x49, 0x45, 0x3E}, {0x00, 0x42, 0x7F, 0x40, 0x00},  // 0 1
+    {0x42, 0x61, 0x51, 0x49, 0x46}, {0x21, 0x41, 0x45, 0x4B, 0x31},  // 2 3
+    {0x18, 0x14, 0x12, 0x7F, 0x10}, {0x27, 0x45, 0x45, 0x45, 0x39},  // 4 5
+    {0x3C, 0x4A, 0x49, 0x49, 0x30}, {0x01, 0x71, 0x09, 0x05, 0x03},  // 6 7
+    {0x36, 0x49, 0x49, 0x49, 0x36}, {0x06, 0x49, 0x49, 0x29, 0x1E},  // 8 9
+    {0x00, 0x36, 0x36, 0x00, 0x00}, {0x00, 0x56, 0x36, 0x00, 0x00},  // : ;
+    {0x08, 0x14, 0x22, 0x41, 0x00}, {0x14, 0x14, 0x14, 0x14, 0x14},  // < =
+    {0x00, 0x41, 0x22, 0x14, 0x08}, {0x02, 0x01, 0x51, 0x09, 0x06},  // > ?
+    {0x32, 0x49, 0x79, 0x41, 0x3E}, {0x7E, 0x11, 0x11, 0x11, 0x7E},  // @ A
+    {0x7F, 0x49, 0x49, 0x49, 0x36}, {0x3E, 0x41, 0x41, 0x41, 0x22},  // B C
+    {0x7F, 0x41, 0x41, 0x22, 0x1C}, {0x7F, 0x49, 0x49, 0x49, 0x41},  // D E
+    {0x7F, 0x09, 0x09, 0x09, 0x01}, {0x3E, 0x41, 0x49, 0x49, 0x7A},  // F G
+    {0x7F, 0x08, 0x08, 0x08, 0x7F}, {0x00, 0x41, 0x7F, 0x41, 0x00},  // H I
+    {0x20, 0x40, 0x41, 0x3F, 0x01}, {0x7F, 0x08, 0x14, 0x22, 0x41},  // J K
+    {0x7F, 0x40, 0x40, 0x40, 0x40}, {0x7F, 0x02, 0x0C, 0x02, 0x7F},  // L M
+    {0x7F, 0x04, 0x08, 0x10, 0x7F}, {0x3E, 0x41, 0x41, 0x41, 0x3E},  // N O
+    {0x7F, 0x09, 0x09, 0x09, 0x06}, {0x3E, 0x41, 0x51, 0x21, 0x5E},  // P Q
+    {0x7F, 0x09, 0x19, 0x29, 0x46}, {0x46, 0x49, 0x49, 0x49, 0x31},  // R S
+    {0x01, 0x01, 0x7F, 0x01, 0x01}, {0x3F, 0x40, 0x40, 0x40, 0x3F},  // T U
+    {0x1F, 0x20, 0x40, 0x20, 0x1F}, {0x3F, 0x40, 0x38, 0x40, 0x3F},  // V W
+    {0x63, 0x14, 0x08, 0x14, 0x63}, {0x07, 0x08, 0x70, 0x08, 0x07},  // X Y
+    {0x61, 0x51, 0x49, 0x45, 0x43},                                  // Z
+}};
+
+const Glyph& glyph(char c) {
+    if (c >= 'a' && c <= 'z') {
+        c = static_cast<char>(c - 'a' + 'A');
+    }
+    return font[static_cast<std::size_t>((c >= ' ' && c <= 'Z' ? c : '?') - ' ')];
+}
+
+}  // namespace
+
+Overlay::Overlay() : shader_(vertex_source, fragment_source) {
+    glGenVertexArrays(1, &vertex_array_);
+    glGenBuffers(1, &vertex_buffer_);
+    glBindVertexArray(vertex_array_);
+    glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Point), nullptr);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(Point),
+                          reinterpret_cast<const void*>(offsetof(Point, color)));
+    glEnableVertexAttribArray(1);
+    glBindVertexArray(0);
+}
+
+Overlay::~Overlay() {
+    glDeleteBuffers(1, &vertex_buffer_);
+    glDeleteVertexArrays(1, &vertex_array_);
+}
+
+void Overlay::rectangle(float x, float y, float width, float height, Color color) {
+    const Point a{x, y, color};
+    const Point b{x + width, y, color};
+    const Point c{x + width, y + height, color};
+    const Point d{x, y + height, color};
+    points_.insert(points_.end(), {a, b, c, a, c, d});
+}
+
+void Overlay::text(float x, float y, float scale, std::string_view text, Color color) {
+    for (const char c : text) {
+        const Glyph& columns = glyph(c);
+        for (int column = 0; column < 5; ++column) {
+            for (int row = 0; row < 7; ++row) {
+                if (columns[static_cast<std::size_t>(column)] >> row & 1) {
+                    rectangle(x + static_cast<float>(column) * scale,
+                              y + static_cast<float>(row) * scale, scale, scale, color);
+                }
+            }
+        }
+        x += glyph_advance * scale;
+    }
+}
+
+float Overlay::text_width(std::string_view text, float scale) {
+    return text.empty() ? 0.0f
+                        : (static_cast<float>(text.size()) * glyph_advance - 1.0f) * scale;
+}
+
+void Overlay::flush(Size size) {
+    if (size.width > 0 && size.height > 0 && !points_.empty()) {
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        shader_.use();
+        shader_.set("width", static_cast<float>(size.width));
+        shader_.set("height", static_cast<float>(size.height));
+        glBindVertexArray(vertex_array_);
+        glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(points_.size() * sizeof(Point)),
+                     points_.data(), GL_STREAM_DRAW);
+        glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(points_.size()));
+    }
+    points_.clear();
+}
+
+}  // namespace render

@@ -60,4 +60,14 @@ Shader::~Shader() { glDeleteProgram(program_); }
 
 void Shader::use() const { glUseProgram(program_); }
 
+void Shader::set(const char* name, float value) const {
+    glUniform1f(glGetUniformLocation(program_, name), value);
+}
+void Shader::set(const char* name, math::Vec3 value) const {
+    glUniform3f(glGetUniformLocation(program_, name), value.x, value.y, value.z);
+}
+void Shader::set(const char* name, const math::Mat4& value) const {
+    glUniformMatrix4fv(glGetUniformLocation(program_, name), 1, GL_FALSE, value.m.data());
+}
+
 }  // namespace render
