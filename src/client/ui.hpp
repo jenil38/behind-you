@@ -17,6 +17,8 @@ public:
     Ui(render::Overlay& overlay, render::Window& window) : draw_(overlay), window_(window) {}
 
     void begin(float x, float y, float width);
+    // For the one thing a page is about.
+    bool main_button(std::string_view label, std::string_view note = {});
     bool button(std::string_view label, std::string_view note = {}, bool enabled = true);
     // -1, 0 or 1: how to change what is shown.
     int choice(std::string_view label, std::string_view value, std::string_view note = {});
@@ -27,6 +29,13 @@ public:
     void gap(float height) { y_ += height * unit_; }
     // Also writes the note of the row that is chosen.
     void end();
+
+    struct Touch {
+        bool hovered = false;
+        bool clicked = false;
+    };
+    // Any other part of the screen that can be clicked, in pixels.
+    Touch area(float x, float y, float width, float height);
 
     // Back to the first row, for a new page.
     void reset() { chosen_ = heard_ = 0; }

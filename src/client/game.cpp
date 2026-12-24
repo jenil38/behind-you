@@ -9,6 +9,7 @@
 #include <random>
 #include <stdexcept>
 
+#include "arena_map.hpp"
 #include "sim/level.hpp"
 
 namespace client {
@@ -210,8 +211,11 @@ void Game::play(float seconds) {
 // Behind the menus: someone who has no idea.
 void Game::backdrop(float seconds) {
     const render::Size size = window_.framebuffer_size();
-    levels_.prepare(0);
-    levels_.work(loading_slice);
+    settled_ += seconds;
+    // Whatever is chosen on the map can already be built meanwhile.
+    const bool ahead = levels_.show(0) && page_ == Page::arena && settled_ > 0.6f;
+    levels_.prepare(ahead ? level_ : 0);
+    levels_.work(ahead ? playing_slice * 2.5 : loading_slice);
     const bool there = levels_.show(0);
     window_.set_waits_for_screen(there);
     if (!there) {
@@ -244,7 +248,7 @@ void Game::backdrop(float seconds) {
     stage_->update(view, {}, eye, seconds);
     renderer_->draw(stage_->scene(), size);
     const float u = static_cast<float>(size.height) / 1080.0f;
-    overlay_.fade(0, 0, 1350 * u, static_cast<float>(size.height), {0.006f, 0.008f, 0.008f, 0.93f}, {0.006f, 0.008f, 0.008f, 0.0f});
+    overlay_.fade(0, 0, 1350 * u, static_cast<float>(size.height), {0.02f, 0.028f, 0.03f, 0.80f}, {0.02f, 0.028f, 0.03f, 0.0f});
 }
 
 // ---- Menus ----
@@ -261,8 +265,7 @@ void Game::menu() {
     window_.capture_cursor(false);
     switch (page_) {
         case Page::start: page_start(); break;
-        case Page::solo: page_solo(); break;
-        case Page::host: page_host(); break;
+        case Page::arena: page_arena(); break;
         case Page::join: page_join(); break;
         case Page::options: page_options(); break;
         case Page::paused: page_paused(); break;
@@ -283,52 +286,59 @@ void title(render::Overlay& draw, render::Size size, const std::string& words, c
 void Game::page_start() {
     title(overlay_, window_.framebuffer_size(), "BEHIND YOU", "You cannot see the monster that hunts you. Your friends can.");
     ui_.begin(120, 420, 760);
-    if (ui_.button("Play now", "Against the monsters, with computer players on your side")) open(Page::solo);
-    if (ui_.button("Host for friends", "Your game, and up to three friends join from their computers")) open(Page::host);
+    if (ui_.main_button("PLAY", "Choose an arena on the map. Computer players are on your side")) {
+        hosting_ = false;
+        open(Page::arena);
+    }
+    if (ui_.button("Host for friends", "Your game, and up to three friends join from their computers")) {
+        hosting_ = true;
+        open(Page::arena);
+    }
     if (ui_.button("Join a friend", "Your friend hosts, and tells you their address")) open(Page::join);
     if (ui_.button("Options")) open(Page::options);
     if (ui_.button("Quit")) quit_ = true;
     ui_.end();
 }
 
-void Game::page_solo() {
-    title(overlay_, window_.framebuffer_size(), "PLAY NOW", "Computer players warn you, and need your warnings", 110);
-    ui_.begin(120, 420, 760);
-    const bool go = ui_.button("Start");
-    settings_.bots = std::max(settings_.bots, 1);
-    if (const int change = ui_.choice("Computer players", std::to_string(settings_.bots), "Two or three make it easier")) {
-        settings_.bots = std::clamp(settings_.bots + change, 1, 3);
+// The map: where to play, and with whom.
+void Game::page_arena() {
+    const render::Size size = window_.framebuffer_size();
+    const float w = static_cast<float>(size.width);
+    const float h = static_cast<float>(size.height);
+    const float u = h / 1080.0f;
+    overlay_.rectangle(0, 0, w, h, {0.02f, 0.028f, 0.03f, 0.86f});
+    ink::write(overlay_, 60 * u, 34 * u, 76 * u, hosting_ ? "HOST: CHOOSE AN ARENA" : "CHOOSE AN ARENA", ink::white);
+    std::string line = "Click one on the map. Finish it and the next one follows.";
+    if (hosting_) {
+        const std::string address = host::own_address();
+        line = address.empty() ? "This computer is on no network" : "Friends on your network join at  " + address;
     }
-    const auto count = static_cast<int>(sim::levels().size());
-    if (const int change = ui_.choice("First level", sim::levels()[static_cast<std::size_t>(level_)].name)) {
-        level_ = (level_ + change + count) % count;
-    }
-    const bool back = ui_.button("Back") || window_.key_pressed(Key::escape);
-    ui_.end();
-    if (go) {
-        start_hosted(false);
-    } else if (back) {
-        settings_.save();
-        open(Page::start);
-    }
-}
+    ink::write(overlay_, 62 * u, 112 * u, 32 * u, line, ink::amber);
 
-void Game::page_host() {
-    const std::string address = host::own_address();
-    title(overlay_, window_.framebuffer_size(), "HOST FOR FRIENDS", address.empty() ? "This computer is on no network" : "Friends on your network join at  " + address, 110);
-    ui_.begin(120, 420, 760);
-    const bool go = ui_.button("Start", "Windows may ask whether others may reach this program: allow it");
-    if (const int change = ui_.choice("Computer players", std::to_string(settings_.bots), "They leave when friends need the place")) {
-        settings_.bots = std::clamp(settings_.bots + change, 0, 3);
-    }
+    const float panel = 600 * u;
+    const float left = w - panel - 60 * u;
+    const int before = level_;
+    draw_region(overlay_, ui_, 60 * u, 172 * u, left - 120 * u, h - 232 * u, static_cast<float>(window_.time_seconds()), level_);
+    draw_arena_card(overlay_, left, 40 * u, panel, u, level_);
+
+    ui_.begin(left / u + 24, 690, 576);
+    const bool go = ui_.main_button("START", hosting_ ? "Windows may ask about the network: allow it" : "Computer players warn you, and need your warnings");
     const auto count = static_cast<int>(sim::levels().size());
-    if (const int change = ui_.choice("First level", sim::levels()[static_cast<std::size_t>(level_)].name)) {
+    if (const int change = ui_.choice("Arena", sim::levels()[static_cast<std::size_t>(level_)].name)) {
         level_ = (level_ + change + count) % count;
+    }
+    const int fewest = hosting_ ? 0 : 1;
+    settings_.bots = std::max(settings_.bots, fewest);
+    if (const int change = ui_.choice("Computer players", std::to_string(settings_.bots), hosting_ ? "They leave when friends need the place" : "Two or three make it easier")) {
+        settings_.bots = std::clamp(settings_.bots + change, fewest, 3);
     }
     const bool back = ui_.button("Back") || window_.key_pressed(Key::escape);
     ui_.end();
+    if (level_ != before) {
+        settled_ = 0.0f;
+    }
     if (go) {
-        start_hosted(true);
+        start_hosted(hosting_);
     } else if (back) {
         settings_.save();
         open(Page::start);

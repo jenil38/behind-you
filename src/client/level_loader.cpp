@@ -20,6 +20,11 @@ void LevelLoader::prepare(int level) {
     if (level == coming_ || (level == shown_ && coming_ < 0)) {
         return;
     }
+    if (level == shown_) {  // still there, so whatever was on its way is not needed
+        coming_ = -1;
+        uploaded_ = ready_ = false;
+        return;
+    }
     if (shaping_.valid()) {
         shaping_.wait();  // one at a time
     }

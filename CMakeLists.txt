@@ -144,12 +144,14 @@ target_link_libraries(bodies PUBLIC render sim PRIVATE arena_options)
 # Everything the player sees, separate from main so tests can draw it.
 add_library(game_view STATIC
     src/client/hud.cpp
+    src/client/plan.cpp
     src/client/stage.cpp)
 target_include_directories(game_view PUBLIC src/client/include)
 target_link_libraries(game_view PUBLIC client_core level_looks render ecs PRIVATE arena_options bodies)
 
 # The game itself. It can also run the server and computer players inside.
 add_executable(client
+    src/client/arena_map.cpp
     src/client/game.cpp
     src/client/level_loader.cpp
     src/client/main.cpp

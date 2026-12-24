@@ -35,7 +35,7 @@ public:
     void run();
 
 private:
-    enum class Page { start, solo, host, join, options, paused, problem };
+    enum class Page { start, arena, join, options, paused, problem };
 
     void frame(float seconds);
     void draw_timing(render::Size size);
@@ -43,8 +43,7 @@ private:
     void backdrop(float seconds);
     void menu();
     void page_start();
-    void page_solo();
-    void page_host();
+    void page_arena();
     void page_join();
     void page_options();
     void page_paused();
@@ -79,6 +78,8 @@ private:
     Page page_ = Page::start;
     Page back_ = Page::start;  // from the options
     int level_ = 0;            // to start with
+    bool hosting_ = false;     // on the map: for friends, or alone
+    float settled_ = 0.0f;     // seconds since another arena was chosen there
     bool quit_ = false;
     bool show_timing_ = false;
     std::array<float, 120> frame_times_{};

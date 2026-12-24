@@ -37,12 +37,16 @@ Ui::Row Ui::row(std::string_view label, std::string_view note, bool enabled) {
     out.chosen = enabled && chosen_ == index_;
     out.clicked = enabled && out.hovered && window_.left_mouse_pressed();
     if (out.chosen) {
-        draw_.fade(x_ - 24 * unit_, y_, width_ + 24 * unit_, height, {1.0f, 0.74f, 0.28f, 0.20f}, {1.0f, 0.74f, 0.28f, 0.0f});
-        draw_.rectangle(x_ - 24 * unit_, y_, 5 * unit_, height, ink::amber);
         note_ = note;
     }
+    const float left = x_ - 24 * unit_;
+    const float across = width_ + 24 * unit_;
+    draw_.rectangle(left, y_, across, height, out.chosen ? render::Color{0.20f, 0.17f, 0.10f, 0.88f} : render::Color{0.05f, 0.065f, 0.07f, 0.66f}, 10 * unit_);
+    if (out.chosen) {
+        draw_.outline(left, y_, across, height, 2 * unit_, ink::amber, 10 * unit_);
+    }
     ink::write(draw_, x_, y_ + 8 * unit_, 40 * unit_, label, !enabled ? ink::faded(ink::dim, 0.5f) : out.chosen ? ink::white : ink::dim);
-    y_ += height + 4 * unit_;
+    y_ += height + 10 * unit_;
     ++index_;
     return out;
 }
@@ -50,6 +54,24 @@ Ui::Row Ui::row(std::string_view label, std::string_view note, bool enabled) {
 bool Ui::button(std::string_view label, std::string_view note, bool enabled) {
     const Row r = row(label, note, enabled);
     return r.clicked || (r.chosen && window_.key_pressed(Key::enter));
+}
+
+bool Ui::main_button(std::string_view label, std::string_view note) {
+    const float y = y_;
+    const Row r = row(label, note, true);
+    const float left = x_ - 24 * unit_;
+    const float across = width_ + 24 * unit_;
+    draw_.rectangle(left, y, across, 58 * unit_, r.chosen ? render::Color{1.0f, 0.78f, 0.34f, 1.0f} : render::Color{0.86f, 0.60f, 0.20f, 1.0f}, 10 * unit_);
+    draw_.text(left + across / 2, y + 7 * unit_, 42 * unit_, label, {0.08f, 0.06f, 0.03f, 1.0f}, Align::center);
+    return r.clicked || (r.chosen && window_.key_pressed(Key::enter));
+}
+
+Ui::Touch Ui::area(float x, float y, float width, float height) {
+    const render::MouseDelta at = window_.cursor();
+    const bool here = at.x >= x && at.x < x + width && at.y >= y && at.y < y + height;
+    const bool clicked = here && window_.left_mouse_pressed();
+    touched_ |= clicked;
+    return {here, clicked};
 }
 
 int Ui::choice(std::string_view label, std::string_view value, std::string_view note) {
@@ -114,7 +136,7 @@ bool Ui::field(std::string_view label, std::string& text, std::size_t most, std:
 
 void Ui::end() {
     touched_ |= chosen_ != heard_ || window_.key_pressed(Key::enter) || window_.key_pressed(Key::left) || window_.key_pressed(Key::right) ||
-                (window_.left_mouse_pressed() && cursor_.x < x_ + width_);
+                (window_.left_mouse_pressed() && cursor_.x >= x_ - 24 * unit_ && cursor_.x < x_ + width_);
     heard_ = chosen_;
     if (index_ > 0) {
         if (window_.key_pressed(Key::down)) chosen_ = (chosen_ + 1) % index_;
@@ -122,7 +144,7 @@ void Ui::end() {
         chosen_ = std::min(chosen_, index_ - 1);
     }
     if (!note_.empty()) {
-        ink::write(draw_, x_, y_ + 16 * unit_, 28 * unit_, note_, ink::dim);
+        ink::write(draw_, x_ - 20 * unit_, y_ + 8 * unit_, 27 * unit_, note_, ink::white);
     }
 }
 
