@@ -1,0 +1,87 @@
+#pragma once
+
+#include <array>
+#include <future>
+#include <memory>
+#include <string>
+
+#include "client/hud.hpp"
+#include "client/stage.hpp"
+#include "host/host.hpp"
+#include "level_loader.hpp"
+#include "render/overlay.hpp"
+#include "render/window.hpp"
+#include "render/world_renderer.hpp"
+#include "session.hpp"
+#include "settings.hpp"
+#include "ui.hpp"
+
+namespace client {
+
+struct Launch {
+    std::string address;  // join this at once
+    std::string name;
+    bool windowed = false;
+    bool solo = false;    // start with computer players at once
+    bool demo = false;    // and let one of them play here too
+    int level = 0;
+};
+
+// The program: loading, menus, and the way in and out of games.
+class Game {
+public:
+    explicit Game(const Launch& launch);
+    void run();
+
+private:
+    enum class Page { start, solo, host, join, options, paused, problem };
+
+    void frame(float seconds);
+    void draw_timing(render::Size size);
+    void play(float seconds);
+    void backdrop(float seconds);
+    void menu();
+    void page_start();
+    void page_solo();
+    void page_host();
+    void page_join();
+    void page_options();
+    void page_paused();
+    void page_problem();
+    void open(Page page);
+    void settings_changed();
+
+    void start_hosted(bool open_to_network);
+    void join(const std::string& address);
+    void leave();
+    void fail(const std::string& what);
+    void make_renderer();
+
+    Launch launch_;
+    Settings settings_;
+    render::Window window_;
+    render::Overlay overlay_;
+    Ui ui_;
+    std::future<ModelsPtr> shaping_;
+    ModelsPtr models_;
+    std::unique_ptr<render::WorldRenderer> renderer_;
+    LevelLoader levels_;
+    std::unique_ptr<Stage> stage_;
+    Hud hud_;
+
+    std::unique_ptr<host::Host> host_;
+    std::unique_ptr<Session> session_;
+    std::string invitation_;
+    std::string problem_;
+    Page page_ = Page::start;
+    Page back_ = Page::start;  // from the options
+    int level_ = 0;            // to start with
+    bool quit_ = false;
+    bool show_timing_ = false;
+    std::array<float, 120> frame_times_{};
+    std::size_t frames_ = 0;
+    int pictures_ = 0;
+    double backdrop_time_ = 0.0;
+};
+
+}  // namespace client

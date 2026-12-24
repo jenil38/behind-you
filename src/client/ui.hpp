@@ -1,0 +1,58 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+
+#include "render/overlay.hpp"
+#include "render/window.hpp"
+
+namespace client {
+
+// Menus. Each row is drawn and answered by the same call, every frame, so a page is
+// just a few lines of code and there is nothing to keep in step. Works with the
+// mouse and with the arrow keys.
+class Ui {
+public:
+    Ui(render::Overlay& overlay, render::Window& window) : draw_(overlay), window_(window) {}
+
+    void begin(float x, float y, float width);
+    bool button(std::string_view label, std::string_view note = {}, bool enabled = true);
+    // -1, 0 or 1: how to change what is shown.
+    int choice(std::string_view label, std::string_view value, std::string_view note = {});
+    // True while it changes.
+    bool slider(std::string_view label, float& value, std::string_view note = {});
+    // True when enter is pressed in it.
+    bool field(std::string_view label, std::string& text, std::size_t most, std::string_view note = {});
+    void gap(float height) { y_ += height * unit_; }
+    // Also writes the note of the row that is chosen.
+    void end();
+
+    // Back to the first row, for a new page.
+    void reset() { chosen_ = 0; }
+    float y() const { return y_; }
+
+private:
+    struct Row {
+        float y = 0.0f;
+        bool chosen = false;
+        bool hovered = false;
+        bool clicked = false;
+    };
+    Row row(std::string_view label, std::string_view note, bool enabled);
+
+    render::Overlay& draw_;
+    render::Window& window_;
+    float x_ = 0.0f;
+    float y_ = 0.0f;
+    float width_ = 0.0f;
+    float unit_ = 1.0f;
+    int index_ = 0;
+    int chosen_ = 0;
+    bool dragging_ = false;
+    std::string note_;
+    std::string typed_;
+    render::MouseDelta cursor_;
+    render::MouseDelta last_cursor_;
+};
+
+}  // namespace client

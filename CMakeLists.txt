@@ -39,8 +39,12 @@ target_include_directories(ecs INTERFACE src/ecs/include)
 
 # Game rules shared by both programs. Must never depend on graphics or sockets.
 add_library(sim STATIC
-    src/sim/arena.cpp
     src/sim/collision.cpp
+    src/sim/levels.cpp
+    src/sim/monsters.cpp
+    src/sim/movement.cpp
+    src/sim/navigation.cpp
+    src/sim/players.cpp
     src/sim/tick.cpp
     src/sim/world.cpp)
 target_include_directories(sim PUBLIC src/sim/include)
@@ -58,39 +62,96 @@ target_link_libraries(net PUBLIC sim PRIVATE arena_options ws2_32)
 # The server as a library, so tests can run it in-process.
 add_library(server_core STATIC src/server/server.cpp)
 target_include_directories(server_core PUBLIC src/server/include)
-target_link_libraries(server_core PUBLIC net PRIVATE arena_options)
+target_link_libraries(server_core PUBLIC net PRIVATE arena_options winmm)
 
 # The parts of a client that need no window, shared with the bots.
 add_library(client_core STATIC
     src/client_core/net_client.cpp
+    src/client_core/predictor.cpp
     src/client_core/snapshot_buffer.cpp)
 target_include_directories(client_core PUBLIC src/client_core/include)
 target_link_libraries(client_core PUBLIC net PRIVATE arena_options)
 
+# Computer players, as a library so the game can start some itself.
+add_library(bot_core STATIC
+    src/bot/brain.cpp
+    src/bot/player.cpp)
+target_include_directories(bot_core PUBLIC src/bot/include)
+target_link_libraries(bot_core PUBLIC client_core PRIVATE arena_options)
+
+# A server and computer players inside another program.
+add_library(host_core STATIC src/host/host.cpp)
+target_include_directories(host_core PUBLIC src/host/include)
+target_link_libraries(host_core PUBLIC server_core bot_core PRIVATE arena_options)
+
+# The shaders are compiled into the program as text.
+file(GLOB shader_files CONFIGURE_DEPENDS src/render/shaders/*.glsl)
+set(shader_header ${CMAKE_CURRENT_BINARY_DIR}/generated/shaders.hpp)
+add_custom_command(OUTPUT ${shader_header}
+    COMMAND ${CMAKE_COMMAND} -DDIRECTORY=${CMAKE_CURRENT_SOURCE_DIR}/src/render/shaders
+            -DOUTPUT=${shader_header} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_shaders.cmake
+    DEPENDS ${shader_files} cmake/embed_shaders.cmake
+    COMMENT "Embedding shaders")
+
 add_library(render STATIC
-    src/render/box_renderer.cpp
-    src/render/mesh.cpp
+    src/render/clay.cpp
+    src/render/gpu_mesh.cpp
+    src/render/lettering.cpp
+    src/render/level_gpu.cpp
+    src/render/light_atlas.cpp
+    src/render/materials.cpp
+    src/render/mesh_builder.cpp
     src/render/overlay.cpp
     src/render/shader.cpp
-    src/render/window.cpp)
-target_include_directories(render PUBLIC src/render/include)
-target_link_libraries(render PUBLIC math PRIVATE arena_options glad glfw winmm)
+    src/render/shared.cpp
+    src/render/window.cpp
+    src/render/world_renderer.cpp
+    ${shader_header})
+target_include_directories(render PUBLIC src/render/include
+    PRIVATE src/render ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(render PUBLIC math PRIVATE arena_options glad glfw winmm gdi32 dwmapi)
+
+# How each level looks: shapes, materials, lamps and signs around the boxes of the rules.
+add_library(level_looks STATIC
+    src/client/kit.cpp
+    src/client/level_look.cpp
+    src/client/look_plant.cpp
+    src/client/look_station.cpp
+    src/client/look_yard.cpp)
+target_include_directories(level_looks PUBLIC src/client/include)
+target_link_libraries(level_looks PUBLIC render sim PRIVATE arena_options)
+
+# People, monsters and what they carry.
+add_library(bodies STATIC
+    src/client/bodies.cpp
+    src/client/body_parts.cpp
+    src/client/monster_bodies.cpp
+    src/client/pose.cpp)
+target_include_directories(bodies PUBLIC src/client)
+target_link_libraries(bodies PUBLIC render sim PRIVATE arena_options)
 
 # Everything the player sees, separate from main so tests can draw it.
 add_library(game_view STATIC
     src/client/hud.cpp
-    src/client/scene.cpp)
+    src/client/stage.cpp)
 target_include_directories(game_view PUBLIC src/client/include)
-target_link_libraries(game_view PUBLIC client_core render ecs PRIVATE arena_options)
+target_link_libraries(game_view PUBLIC client_core level_looks render ecs PRIVATE arena_options bodies)
 
-add_executable(client src/client/main.cpp)
-target_link_libraries(client PRIVATE arena_options game_view)
+# The game itself. It can also run the server and computer players inside.
+add_executable(client
+    src/client/game.cpp
+    src/client/level_loader.cpp
+    src/client/main.cpp
+    src/client/session.cpp
+    src/client/settings.cpp
+    src/client/ui.cpp)
+target_link_libraries(client PRIVATE arena_options game_view host_core)
 
 add_executable(server src/server/main.cpp)
-target_link_libraries(server PRIVATE arena_options server_core winmm)
+target_link_libraries(server PRIVATE arena_options server_core)
 
 add_executable(bot src/bot/main.cpp)
-target_link_libraries(bot PRIVATE arena_options client_core)
+target_link_libraries(bot PRIVATE arena_options bot_core)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

@@ -1,0 +1,57 @@
+#pragma once
+
+#include <cstdint>
+
+#include "math/vec3.hpp"
+
+namespace client {
+
+enum class Sound : std::uint8_t {
+    own_shot,
+    shot,
+    dry_fire,
+    magazine_out,
+    magazine_in,
+    impact,
+    wound,
+    step,
+    step_water,
+    heartbeat,
+    warning,       // someone shouts at you
+    warned,        // you shouted
+    struck,
+    stalker_attack,
+    crawler_attack,
+    mimic_attack,
+    warden_attack,
+    warden_step,
+    warden_smash,
+    roar,
+    monster_dies,
+    vanish,        // it has chosen you
+    drip,
+    thunder,
+    job_step,
+    power_down,
+    power_up,
+    pick_up,
+    down,
+    revived,
+    cleared,
+    failed,
+    won,
+    click,
+    count,
+};
+
+// Something to be heard now.
+struct Cue {
+    Sound sound = Sound::click;
+    math::Vec3 position;
+    bool everywhere = false;  // no direction, no distance
+    float volume = 1.0f;
+    float pitch = 1.0f;
+    float delay = 0.0f;  // seconds
+};
+
+}  // namespace client
