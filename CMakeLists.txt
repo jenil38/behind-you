@@ -46,6 +46,27 @@ add_library(sim STATIC
 target_include_directories(sim PUBLIC src/sim/include)
 target_link_libraries(sim PUBLIC math ecs PRIVATE arena_options)
 
+# Sockets, framing and messages.
+add_library(net STATIC
+    src/net/connection.cpp
+    src/net/framing.cpp
+    src/net/protocol.cpp
+    src/net/socket.cpp)
+target_include_directories(net PUBLIC src/net/include)
+target_link_libraries(net PUBLIC sim PRIVATE arena_options ws2_32)
+
+# The server as a library, so tests can run it in-process.
+add_library(server_core STATIC src/server/server.cpp)
+target_include_directories(server_core PUBLIC src/server/include)
+target_link_libraries(server_core PUBLIC net PRIVATE arena_options)
+
+# The parts of a client that need no window, shared with the bots.
+add_library(client_core STATIC
+    src/client_core/net_client.cpp
+    src/client_core/snapshot_buffer.cpp)
+target_include_directories(client_core PUBLIC src/client_core/include)
+target_link_libraries(client_core PUBLIC net PRIVATE arena_options)
+
 add_library(render STATIC
     src/render/frame.cpp
     src/render/mesh.cpp
@@ -58,7 +79,10 @@ add_executable(client src/client/main.cpp)
 target_link_libraries(client PRIVATE arena_options sim render)
 
 add_executable(server src/server/main.cpp)
-target_link_libraries(server PRIVATE arena_options sim)
+target_link_libraries(server PRIVATE arena_options server_core winmm)
+
+add_executable(bot src/bot/main.cpp)
+target_link_libraries(bot PRIVATE arena_options client_core)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)
