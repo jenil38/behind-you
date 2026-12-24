@@ -129,6 +129,8 @@ struct Scene {
     float dread = 0.0f;
     float gray = 0.0f;
     float fade = 1.0f;  // 0 is black
+    float night = 0.0f;  // 1 turns the light cold and dim, as films turn day into night
+    float mist = 1.0f;   // times the haze of the level
 };
 
 enum class Quality : std::uint8_t { low, medium, high, ultra };

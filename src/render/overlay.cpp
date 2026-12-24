@@ -64,6 +64,8 @@ void Overlay::shape(float kind, Spot middle, Spot half, Spot turn, float reach, 
     if (batches_.empty()) {
         batches_.push_back({});
     }
+    left.a *= opacity_;
+    right.a *= opacity_;
     const auto corner = [&](float sx, float sy) {
         const float x = sx * (half.x + reach);
         const float y = sy * (half.y + reach);
@@ -144,6 +146,7 @@ float Overlay::text_width(float height, std::string_view words, Face face) {
 }
 
 float Overlay::text(float x, float y, float height, std::string_view words, Color color, Align align, Face face) {
+    color.a *= opacity_;
     const auto pixels = std::max(static_cast<int>(height + 0.5f), 4);
     const Font& used = font(face, pixels);
     const float width = text_width(height, words, face);

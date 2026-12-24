@@ -222,7 +222,7 @@ struct Stage::Impl {
         return {r * std::cos(a), y, r * std::sin(a)};
     }
     // Under the open sun nobody needs a flashlight.
-    bool sunny() const { return place().tell == sim::Tell::shadow; }
+    bool sunny() const { return place().tell == sim::Tell::shadow && scene.night < 0.5f; }
     const sim::Level& place() const { return sim::levels()[static_cast<std::size_t>(std::max(level, 0))]; }
     void play(Sound sound, Vec3 at, float volume = 1.0f, float spread = 0.06f, float delay = 0.0f) {
         cues.push_back({sound, at, false, volume, between(1 - spread, 1 + spread), delay});

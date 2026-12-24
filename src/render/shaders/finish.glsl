@@ -9,6 +9,7 @@ uniform float hurt;
 uniform float dread;
 uniform float gray;
 uniform float fade;
+uniform float night;
 uniform float sharpness;
 
 vec3 read(vec2 offset) { return textureLod(light, uv + offset / vec2(textureSize(light, 0)), 0.0).rgb; }
@@ -47,7 +48,12 @@ void main() {
     c = mix(c, vec3(luminance(c)) * vec3(0.95, 0.98, 1.05), gray);
     c = mix(c, vec3(luminance(c)) * vec3(1.5, 0.10, 0.06) + vec3(0.010, 0.0, 0.0), hurt * smoothstep(0.1, 1.6, rim));
 
+    // The sun becomes the moon: little light, and hardly any colour but blue.
+    c = mix(c, mix(vec3(luminance(c)), c, 0.12) * vec3(0.19, 0.30, 0.42), night);
+    c *= 1.0 - night * 0.55 * smoothstep(0.3, 1.7, rim);
+
     c = film(c * exposure * fade);
+    c = mix(c, pow(c, vec3(1.62, 1.36, 1.12)) * 1.12, night);
     // Fine grain also hides the steps between dark shades.
     float grain = dither(gl_FragCoord.xy + 5.588 * mod(floor(eye.w * 24.0), 64.0)) - 0.5;
     c += grain * (0.016 + 0.018 * (1.0 - smoothstep(0.0, 0.4, luminance(c)))) * fade;

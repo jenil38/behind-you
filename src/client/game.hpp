@@ -41,6 +41,7 @@ private:
     void draw_timing(render::Size size);
     void play(float seconds);
     void backdrop(float seconds);
+    void draw_intro(float seconds);
     void menu();
     void page_start();
     void page_arena();
@@ -86,6 +87,9 @@ private:
     std::size_t frames_ = 0;
     int pictures_ = 0;
     double backdrop_time_ = 0.0;
+    float intro_ = 0.0f;       // seconds into the opening, for as long as it runs
+    bool opening_ = true;      // it has not ended yet
+    enum class Cue { none, intro, title } cue_ = Cue::none;  // to be heard after this frame
     int heard_level_ = -1;  // the place that sounds, or -1 while nothing is shown
 };
 

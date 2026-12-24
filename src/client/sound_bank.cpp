@@ -899,6 +899,28 @@ SoundBank make_sounds() {
             add(w, chord(m, 6.0f, {98.0f, 146.8f, 246.9f, 293.7f, 392.0f}, 0.5f, 2300, 0), 1.7f, 1.0f);
             return w;
         });
+        make(bank, Sound::intro, 1, 0.50f, 3, [](Maker& m) {
+            Wave w(samples(9.6f));
+            for (const float at : {0.6f, 3.2f, 5.8f}) {  // something large, far away
+                m.tone(w, at, 2.4f, 82, 41, 0.01f, 0.55f, 0.55f);
+                m.noise(w, at, 1.6f, Pass::low, 700, 180, 0.8f, 0.01f, 0.35f, 0.35f);
+            }
+            add(w, chord(m, 9.4f, {73.4f, 110.0f, 146.8f}, 4.0f, 500, 0), 0, 0.055f);
+            add(w, chord(m, 5.2f, {311.1f, 293.7f, 587.3f}, 3.6f, 1500, 0.01f), 4.2f, 0.028f);
+            m.noise(w, 5.6f, 3.0f, Pass::band, 260, 3800, 1.4f, 2.9f, 0.05f, 0.55f);  // drawn in, up to the title
+            Maker::Throat breath{.seconds = 1.6f, .pitch_from = 60, .pitch_top = 72, .pitch_to = 48, .rough = 0.5f, .breath = 0.85f,
+                                 .mouth_from = {480, 1100, 2300}, .mouth_to = {620, 1350, 2500}, .attack = 0.5f, .release = 0.7f, .drive = 1.4f};
+            add(w, m.voice(breath), 4.6f, 0.30f);
+            return w;
+        });
+        make(bank, Sound::title, 1, 0.75f, 3, [](Maker& m) {
+            Wave w(samples(5.0f));
+            m.tone(w, 0, 2.6f, 110, 34, 0.002f, 0.65f, 1.3f);
+            m.noise(w, 0, 0.9f, Pass::low, 2600, 180, 0.8f, 0.001f, 0.16f, 1.3f);
+            m.ring(w, 0, {146.8f, 311.1f, 466.2f}, 0.42f, 0.30f);
+            add(w, chord(m, 4.8f, {73.4f, 146.8f, 220.0f, 311.1f}, 0.02f, 1900, 0), 0, 0.07f);
+            return w;
+        });
         make(bank, Sound::begin, 1, 0.55f, 3, [](Maker& m) {
             Wave w(samples(2.4f));
             m.noise(w, 0, 0.75f, Pass::band, 300, 4200, 1.2f, 0.70f, 0.05f, 0.45f);

@@ -53,6 +53,8 @@ public:
     bool key_down(Key key) const;
     // Went down between the last two calls of poll_events().
     bool key_pressed(Key key) const;
+    // Any key or button of the game.
+    bool anything_pressed() const;
     bool left_mouse_down() const;
     bool right_mouse_down() const;
     bool left_mouse_pressed() const { return click_; }

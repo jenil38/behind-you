@@ -71,5 +71,11 @@ void main() {
         light += through * stopped * air;
         through *= 1.0 - stopped;
     }
+    if (depth >= 4500.0 && haze.w > 0.03) {
+        // Real fog hides the sky too, most of all near the horizon.
+        float stopped = 1.0 - exp(-haze.w * 9.0 / max(direction.y + 0.10, 0.06));
+        light += through * stopped * texture(volume_steady, vec3(0.5, 1.0, 0.5)).rgb * haze.rgb * 0.8;
+        through *= 1.0 - stopped;
+    }
     haze_out = vec4(light, through);
 }

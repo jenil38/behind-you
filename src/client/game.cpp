@@ -19,6 +19,14 @@ using render::Key;
 using Align = render::Overlay::Align;
 
 constexpr std::array quality_names{"Low", "Medium", "High", "Ultra"};
+// The opening, in seconds: the title appears, then it makes way for the menu.
+constexpr float title_at = 8.6f;
+constexpr float menu_at = 12.4f;
+constexpr float opening_length = 13.8f;
+float ease(float from, float to, float x) {
+    const float t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
+    return t * t * (3 - 2 * t);
+}
 constexpr double loading_slice = 0.060;  // seconds of work a frame while there is nothing to see
 constexpr double playing_slice = 0.004;
 
@@ -58,6 +66,7 @@ Game::Game(const Launch& launch)
     shaping_ = std::async(std::launch::async, make_models);
     recording_ = std::async(std::launch::async, make_sounds);
     levels_.prepare(launch.solo ? level_ : 0);
+    opening_ = !launch.solo && launch.address.empty();
 }
 
 void Game::make_renderer() {
@@ -117,8 +126,8 @@ void Game::frame(float seconds) {
     if (!renderer_) {
         const float u = static_cast<float>(size.height) / 1080.0f;
         overlay_.rectangle(0, 0, static_cast<float>(size.width), static_cast<float>(size.height), {0.012f, 0.014f, 0.014f, 1.0f});
-        ink::write(overlay_, static_cast<float>(size.width) / 2, static_cast<float>(size.height) * 0.42f, 150 * u, "BEHIND YOU", ink::white, Align::center);
-        ink::write(overlay_, static_cast<float>(size.width) / 2, static_cast<float>(size.height) * 0.60f, 30 * u, "Getting ready", ink::dim, Align::center);
+        // The title is kept for the opening.
+        overlay_.text(static_cast<float>(size.width) / 2, static_cast<float>(size.height) * 0.48f, 28 * u, "Best with headphones", ink::faded(ink::dim, 0.7f), Align::center);
         return;
     }
     heard_level_ = -1;
@@ -126,9 +135,14 @@ void Game::frame(float seconds) {
         play(seconds);
     } else {
         backdrop(seconds);
-        menu();
+        if (!opening_) {
+            menu();
+        }
     }
-    speaker_->update(*stage_, {.level = heard_level_, .menu = !session_, .volume = settings_.volume, .music = settings_.music}, seconds);
+    speaker_->update(*stage_, {.level = heard_level_, .menu = !session_, .hush = opening_ && intro_ < title_at, .volume = settings_.volume, .music = settings_.music}, seconds);
+    if (cue_ == Cue::intro) speaker_->intro();
+    if (cue_ == Cue::title) speaker_->title();
+    cue_ = Cue::none;
     const bool moved = ui_.moved();
     if (ui_.pressed()) {
         speaker_->click();
@@ -185,6 +199,8 @@ void Game::play(float seconds) {
         fail(session_->close_reason());
         return;
     }
+    stage_->scene().night = 0.0f;
+    stage_->scene().mist = 1.0f;
     const auto& view = session_->view();
     if (!view) {
         overlay_.rectangle(0, 0, static_cast<float>(size.width), static_cast<float>(size.height), {0.012f, 0.014f, 0.014f, 1.0f});
@@ -225,10 +241,17 @@ void Game::backdrop(float seconds) {
     if (!there) {
         const float u = static_cast<float>(size.height) / 1080.0f;
         overlay_.rectangle(0, 0, static_cast<float>(size.width), static_cast<float>(size.height), {0.012f, 0.014f, 0.014f, 1.0f});
-        overlay_.rectangle(120 * u, static_cast<float>(size.height) - 60 * u, 400 * u * levels_.progress(), 3 * u, ink::amber);
+        const float middle = static_cast<float>(size.width) / 2;
+        overlay_.text(middle, static_cast<float>(size.height) * 0.48f, 28 * u, "Best with headphones", ink::faded(ink::dim, 0.7f), Align::center);
+        overlay_.rectangle(middle - 150 * u, static_cast<float>(size.height) * 0.54f, 300 * u, 2 * u, ink::faded(ink::dim, 0.2f));
+        overlay_.rectangle(middle - 150 * u, static_cast<float>(size.height) * 0.54f, 300 * u * levels_.progress(), 2 * u, ink::faded(ink::dim, 0.8f));
         return;
     }
     heard_level_ = 0;
+    if (opening_ && intro_ == 0.0f) {
+        backdrop_time_ = 0.0;
+        cue_ = Cue::intro;
+    }
     backdrop_time_ += seconds;
     constexpr double length = 22.0;
     const auto t = static_cast<float>(std::fmod(backdrop_time_, length));
@@ -249,10 +272,82 @@ void Game::backdrop(float seconds) {
     eye.position = {-21.15f, 0.62f + 0.03f * std::sin(t * 0.5f), 1.45f};
     eye.yaw = -math::pi / 2 + 0.43f + 0.015f * std::sin(t * 0.37f);
     eye.pitch = 0.045f + 0.008f * std::sin(t * 0.53f);
+    if (opening_) {
+        // One slow move that ends exactly where the menu looks from.
+        const float left = 1.0f - ease(-3.0f, menu_at + 0.6f, intro_);
+        eye.position += math::Vec3{-5.4f, 1.5f, 3.4f} * left;
+        eye.yaw += -0.34f * left;
+        eye.pitch += -0.05f * left;
+    }
     stage_->update(view, {}, eye, seconds);
-    renderer_->draw(stage_->scene(), size);
+    render::Scene& scene = stage_->scene();
+    scene.night = 0.85f;
+    scene.mist = 12.0f;
+    scene.fade = opening_ ? ease(0.2f, 3.2f, intro_) : 1.0f;
+    renderer_->draw(scene, size);
+    if (opening_) {
+        draw_intro(seconds);
+        return;
+    }
     const float u = static_cast<float>(size.height) / 1080.0f;
     overlay_.fade(0, 0, 1350 * u, static_cast<float>(size.height), {0.02f, 0.028f, 0.03f, 0.80f}, {0.02f, 0.028f, 0.03f, 0.0f});
+}
+
+void Game::draw_intro(float seconds) {
+    const render::Size size = window_.framebuffer_size();
+    const float w = static_cast<float>(size.width);
+    const float h = static_cast<float>(size.height);
+    const float u = h / 1080.0f;
+    window_.capture_cursor(window_.focused());
+    const float before = intro_;
+    intro_ += std::min(seconds, 0.05f);  // a slow frame must not cut a line short
+    if (window_.anything_pressed() && intro_ < menu_at) {
+        cue_ = intro_ < title_at ? Cue::title : cue_;
+        intro_ = menu_at;
+    } else if (before < title_at && intro_ >= title_at) {
+        cue_ = Cue::title;
+    }
+    const float leaving = 1.0f - ease(menu_at, opening_length - 0.3f, intro_);
+
+    const float bar = 118 * u * leaving;  // as in the cinema
+    overlay_.rectangle(0, 0, w, bar, {0, 0, 0, 1});
+    overlay_.rectangle(0, h - bar, w, bar, {0, 0, 0, 1});
+
+    const auto line = [&](const char* words, float from, float to) {
+        const float strength = ease(from, from + 0.9f, intro_) * (1.0f - ease(to - 0.7f, to, intro_));
+        if (strength > 0.0f) ink::write(overlay_, w / 2, h - 178 * u, 44 * u, words, ink::faded(ink::white, strength), Align::center);
+    };
+    line("You cannot see what hunts you.", 2.2f, 5.2f);
+    line("Your friends can.", 5.5f, 8.1f);
+
+    if (intro_ >= title_at) {
+        // The letters come one after another, and never quite stop moving apart.
+        const std::string_view name = "BEHIND YOU";
+        const float t = intro_ - title_at;
+        const float height = 230 * u;
+        const float gap = (6 + 5.0f * t) * u;
+        overlay_.rectangle(0, 0, w, h, {0, 0, 0, 0.45f * std::min(t / 0.25f, 1.0f) * leaving});
+        const float whole = overlay_.text_width(height, name) + gap * static_cast<float>(name.size() - 1);
+        float x = w / 2 - whole / 2;
+        for (std::size_t i = 0; i < name.size(); ++i) {
+            const std::string_view letter = name.substr(i, 1);
+            const float shown = ease(0.05f * static_cast<float>(i), 0.05f * static_cast<float>(i) + 0.5f, t);
+            ink::write(overlay_, x, h * 0.5f - height * 0.56f, height, letter, ink::faded(ink::white, shown * leaving));
+            x += overlay_.text_width(height, letter) + gap;
+        }
+        const float across = whole * 0.5f * ease(0.5f, 2.0f, t);
+        overlay_.rectangle(w / 2 - across, h * 0.5f + height * 0.42f, across * 2, 3 * u, ink::faded(ink::red, 0.9f * leaving));
+    }
+    if (intro_ >= opening_length) {
+        opening_ = false;
+        window_.capture_cursor(false);
+        ui_.reset();
+    } else if (intro_ > menu_at) {
+        overlay_.set_opacity(1.0f - leaving);
+        overlay_.fade(0, 0, 1350 * u, h, {0.02f, 0.028f, 0.03f, 0.80f}, {0.02f, 0.028f, 0.03f, 0.0f});
+        menu();
+        overlay_.set_opacity(1.0f);
+    }
 }
 
 // ---- Menus ----

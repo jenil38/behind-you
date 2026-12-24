@@ -17,6 +17,7 @@ public:
     struct Mood {
         int level = -1;     // the place that is shown, or -1 for silence around the player
         bool menu = false;  // nobody is playing
+        bool hush = false;  // no music yet; it starts from its beginning afterwards
         float volume = 1.0f;  // of everything
         float music = 1.0f;
     };
@@ -24,6 +25,11 @@ public:
     // For the menus.
     void hover() { play_flat(Sound::hover); }
     void click() { play_flat(Sound::click); }
+    void intro() { play_flat(Sound::intro); }
+    void title() {
+        mixer_.stop_all();  // whatever led up to it
+        play_flat(Sound::title);
+    }
 
 private:
     const audio::Clip* any(Sound sound);

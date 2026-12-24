@@ -31,6 +31,9 @@ public:
     Overlay(const Overlay&) = delete;
     Overlay& operator=(const Overlay&) = delete;
 
+    // Everything drawn from now on gets this much more transparent.
+    void set_opacity(float share) { opacity_ = share; }
+
     // `softness` blurs the edge over that many pixels to either side.
     void rectangle(float x, float y, float width, float height, Color color, float radius = 0.0f, float softness = 0.0f);
     void outline(float x, float y, float width, float height, float thickness, Color color, float radius = 0.0f);
@@ -70,6 +73,7 @@ private:
     Font& font(Face face, int height);
 
     Shader shader_;
+    float opacity_ = 1.0f;
     std::vector<Point> points_;
     std::vector<Batch> batches_;
     // Letters look sharp only at the size they were drawn for, so each size in use

@@ -53,7 +53,7 @@ void Speaker::update(Stage& stage, const Mood& mood, float seconds) {
     heat_ += (wanted - heat_) * (1.0f - std::exp(-seconds / (wanted > heat_ ? 1.2f : 5.0f)));
     const float music = mood.music * mood.music * 1.6f;
     const float room = 1.0f - 0.75f * scene.dread;
-    mixer_.loop(2, &bank_.menu, menu ? music : 0.0f);
+    mixer_.loop(2, mood.hush ? nullptr : &bank_.menu, menu ? music : 0.0f);
     mixer_.loop(3, &bank_.calm, menu ? 0.0f : music * room);
     mixer_.loop(4, &bank_.fight, menu ? 0.0f : music * room * heat_);
 

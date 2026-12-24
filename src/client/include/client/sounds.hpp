@@ -42,6 +42,8 @@ enum class Sound : std::uint8_t {
     cleared,
     failed,
     won,
+    intro,         // before the title
+    title,         // the title appears
     begin,         // the arena is open
     hit,           // you hit something
     kill,          // you killed something

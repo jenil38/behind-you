@@ -702,6 +702,7 @@ void WorldRenderer::Impl::draw(const Scene& scene, Size screen) {
     // Shadows. A flash of lightning is a sun that shines for a moment.
     stopwatch.part("shadows");
     const bool stormy = level->look.weather == Weather::storm;
+    frame.haze.w *= scene.mist;
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(1.5f, 2.0f);
     if (stormy && scene.flash > 0.01f) {
@@ -947,6 +948,7 @@ void WorldRenderer::Impl::draw(const Scene& scene, Size screen) {
     finish.set("dread", scene.dread);
     finish.set("gray", scene.gray);
     finish.set("fade", scene.fade);
+    finish.set("night", scene.night);
     finish.set("sharpness", 0.55f + 0.5f * std::max(0.0f, 1.0f - scale));
     shared.cover();
     stopwatch.part("");

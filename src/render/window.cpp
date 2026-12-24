@@ -195,6 +195,11 @@ bool Window::key_down(Key key) const { return glfwGetKey(handle_, to_glfw(key)) 
 
 bool Window::key_pressed(Key key) const { return pressed_[static_cast<std::size_t>(key)]; }
 
+bool Window::anything_pressed() const {
+    // The keys of the program itself come last and do not count.
+    return click_ || std::any_of(pressed_.begin(), pressed_.begin() + static_cast<std::ptrdiff_t>(Key::f3), [](bool now) { return now; });
+}
+
 bool Window::right_mouse_down() const {
     return glfwGetMouseButton(handle_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
 }
