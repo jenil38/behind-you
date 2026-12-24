@@ -14,7 +14,7 @@ std::atomic<bool> running = true;
 static_assert(std::atomic<bool>::is_always_lock_free);  // safe in a signal handler
 void stop(int) { running = false; }
 
-constexpr const char* usage = "Usage: server [port] [--local] [--level 1-3]\n"
+constexpr const char* usage = "Usage: server [port] [--local] [--level 1-4]\n"
                               "  --local  accept players on this computer only\n"
                               "  --level  start at a later level\n";
 

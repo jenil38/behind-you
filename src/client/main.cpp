@@ -8,7 +8,7 @@
 
 namespace {
 
-constexpr const char* usage = "Usage: client [address[:port]] [name] [--window] [--solo] [--demo] [--level 1-3]\n"
+constexpr const char* usage = "Usage: client [address[:port]] [name] [--window] [--solo] [--demo] [--level 1-4]\n"
                               "  address   join this game at once instead of showing the menu\n"
                               "  --window  do not fill the screen\n"
                               "  --solo    start at once, with computer players\n"
