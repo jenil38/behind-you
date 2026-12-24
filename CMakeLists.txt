@@ -27,13 +27,24 @@ target_include_directories(glad SYSTEM PUBLIC third_party/glad/include)
 # Strict warnings for our targets only, not for third-party code.
 add_library(arena_options INTERFACE)
 if(MSVC)
-    target_compile_options(arena_options INTERFACE /W4 /WX /permissive-)
+    target_compile_options(arena_options INTERFACE /W4 /WX /permissive- /MP)
 endif()
 
+add_library(math STATIC src/math/mat4.cpp)
+target_include_directories(math PUBLIC src/math/include)
+target_link_libraries(math PRIVATE arena_options)
+
+add_library(ecs INTERFACE)
+target_include_directories(ecs INTERFACE src/ecs/include)
+
 # Game rules shared by both programs. Must never depend on graphics or sockets.
-add_library(sim STATIC src/sim/tick.cpp)
+add_library(sim STATIC
+    src/sim/arena.cpp
+    src/sim/collision.cpp
+    src/sim/tick.cpp
+    src/sim/world.cpp)
 target_include_directories(sim PUBLIC src/sim/include)
-target_link_libraries(sim PRIVATE arena_options)
+target_link_libraries(sim PUBLIC math ecs PRIVATE arena_options)
 
 add_library(render STATIC
     src/render/frame.cpp
