@@ -1,3 +1,8 @@
+#define NOMINMAX
+#include <windows.h>
+
+#include <io.h>
+
 #include <charconv>
 #include <exception>
 #include <iostream>
@@ -15,6 +20,17 @@ constexpr const char* usage = "Usage: client [address[:port]] [name] [--window] 
                               "  --solo    start at once, with computer players\n"
                               "  --demo    the same, and the computer plays for you too\n"
                               "  --level   the first level of a game started here\n";
+
+// Started with a double click, the console closes at once, and nobody could read why.
+void explain(const std::string& problem) {
+    std::cerr << "Fatal: " << problem << '\n';
+    DWORD processes[2]{};
+    if (_isatty(_fileno(stderr)) && GetConsoleProcessList(processes, 2) == 1) {
+        const std::string text = problem + "\n\nThe game needs a graphics card with OpenGL 4.3. If this one is not older than about "
+                                           "ten years, a new graphics driver may help.";
+        MessageBoxA(nullptr, text.c_str(), "Behind You cannot start", MB_OK | MB_ICONERROR);
+    }
+}
 
 }  // namespace
 
@@ -49,6 +65,6 @@ int main(int argc, char** argv) try {
     launch.solo = launch.address.empty() && (launch.solo || launch.demo);
     client::Game(launch).run();
 } catch (const std::exception& error) {
-    std::cerr << "Fatal: " << error.what() << '\n';
+    explain(error.what());
     return 1;
 }
