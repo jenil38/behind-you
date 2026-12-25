@@ -1,7 +1,7 @@
 # Behind You: Roadmap
 
-**Status:** four arenas chosen on a map, four kinds of monsters, sound, music, menus and hosting are built. Left: a playtest by
-people on two computers, and a demo video.
+**Status:** four arenas chosen on a map, four kinds of monsters, sound, music, menus, hosting, an opening and a kill-cam
+are built. Left: a playtest by people on two computers, and a demo video.
 
 **Finished means:** two people on two computers play it through and want another go.
 
@@ -28,6 +28,7 @@ being in two places), and each monster attacks the trust between them in another
 | Indirect light | Traced while loading | Far too slow per frame on integrated graphics, and lamps stay where they are |
 | Edges | Several frames averaged | Multisampling cost a fifth of the frame and did nothing for shiny surfaces |
 | Frame rate | The resolution adapts | A thin laptop slows its chips down when warm |
+| Slow motion | Only in the picture of one player | The world has one clock, and the others are still running for their lives |
 | Sockets | Raw Winsock behind a wrapper | Hiding it behind a library would hide what this project is meant to show |
 
 ## Later, if at all

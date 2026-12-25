@@ -101,6 +101,19 @@ nothing is visible. If not, the small error fades out over a few frames.
 
 - *In my own words, interpolation versus prediction:*
 
+## Slow motion in a multiplayer game (`src/client_core/kill_cam.cpp`)
+
+Time cannot slow down for one player: there is one world, and the server keeps its clock. But the display is
+already a playback of old snapshots, so it can play them more slowly. During a kill-cam it falls up to two seconds
+behind, and then jumps back to the present while the screen is black for a moment. The player cannot see what is
+coming, so meanwhile the client sends no buttons and the server lets nothing hurt them.
+
+**Where to put the camera.** It tries 24 places around the monster and gives each one points: is the way there
+free, is the face visible, is anybody in front, does the sun shine on that side? The best one wins. Nobody can look
+at every case, so a test tries hundreds of random situations in every arena and counts the bad pictures.
+
+- *In my own words, why the other players notice nothing:*
+
 ## 3D pipeline (`src/render`, `src/math`)
 
 Each corner of a shape goes through three matrices, applied right to left:
@@ -138,6 +151,30 @@ the next refresh. The lesson: time spent is not time needed. The resolution now 
 are late.
 
 - *In my own words, why a faster frame rate can need a lower resolution, but not the other way round:*
+
+**The average hides the worst.** Sixty frames a second can still feel bad if one of them takes a quarter of a second.
+So the display on F3 also shows the slowest one. It pointed to two stumbles:
+
+- A shouted warning shrinks through 26 sizes, and each size drew a whole new alphabet. Now a letter is drawn
+  when it is first needed.
+- The next arena went to the graphics card in the very moment the last monster fell. Now that waits until the
+  screen is black.
+
+## Finding a freeze
+
+The game sometimes stopped for good when an arena appeared. The way to the cause:
+
+1. **Where?** Another program can read which function a stuck one is in. It was inside the graphics driver, waiting
+   for a graphics card that no longer answered.
+2. **Since when?** Windows keeps a log of every time the graphics card had to be restarted. The first entry was
+   minutes before one particular commit.
+3. **What changed?** The difference to the commit before had a few hundred lines, not the 23 000 of the whole program.
+4. **Which line?** A small program did only that, again and again, with one suspect switched off at a time.
+
+It was the clearing of the smaller versions of a texture, which the driver makes itself anyway. OpenGL allows it, but this
+driver hangs on it now and then. The fix has a comment, or somebody would tidy it up again.
+
+- *In my own words, why small commits made this easy:*
 
 ## Sound (`src/audio`)
 

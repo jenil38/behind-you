@@ -7,9 +7,13 @@ model, animation and sound is calculated by the program itself.
 **The monster that hunts you is invisible to you. Your friends can see it, and you can see theirs.**
 So watch each other's backs, and shout.
 
-![On the desert airfield, while a teammate shouts a warning](docs/playing.png)
+![On the desert airfield, while a teammate shouts a warning](docs/playing.jpg)
 
-![The map where you choose an arena](docs/map.png)
+Kill your own hunter, and for two seconds you see what was behind you all the time.
+
+![The kill-cam: slow motion, a second camera, and the name of the monster](docs/kill-cam.jpg)
+
+![The map where you choose an arena](docs/map.jpg)
 
 ## Play
 
@@ -48,6 +52,8 @@ sun, by lightning, by rings in the water, and by your heartbeat.
 | Power plant, in a daytime storm | Hold two breakers at the same moment | The Warden changes whom it hunts in mid-fight |
 | Desert airfield, 104 by 76 m in the sun | Switch on five radio beacons, in hangars, a plane and far corners | Everything at once, long ways between, and the Warden |
 
+The pictures are the game itself, at 1600 by 900 on a laptop without a separate graphics card.
+
 ## How it works
 
 ```
@@ -64,6 +70,11 @@ plus where it is aiming. No message can claim a position or a hit, and only one 
 
 **The server also keeps the secret.** It does not send you the monster that hunts you and ask the client
 to hide it. It leaves it out of your messages, so no modified client can show it.
+
+**Slow motion for one player only.** The world has one clock, and it belongs to the server. But a client
+always shows moments that are already over, from the snapshots it has collected. In a kill-cam it plays them
+back slowly, at first at a tenth of the speed, and returns to the present while the screen is black. Nobody
+else notices, and the server lets nothing hurt you meanwhile.
 
 | Module | Job |
 |---|---|
@@ -111,8 +122,8 @@ ctest --test-dir build -C Release --output-on-failure -j 4
 ```
 
 They cover the maths, the ECS, the rules of every monster and level, decoding of random bytes, a real
-server with well-behaved and hostile clients over loopback TCP, prediction, the mixer and every sound, and
-the renderer by reading back pixels.
+server with well-behaved and hostile clients over loopback TCP, prediction, the kill-cam's camera in
+more than a thousand random places, the mixer and every sound, and the renderer by reading back pixels.
 
 ## Limits
 
