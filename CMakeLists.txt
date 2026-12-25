@@ -108,6 +108,7 @@ add_library(render STATIC
     src/render/overlay.cpp
     src/render/shader.cpp
     src/render/shared.cpp
+    src/render/title_face.cpp
     src/render/window.cpp
     src/render/world_renderer.cpp
     ${shader_header})

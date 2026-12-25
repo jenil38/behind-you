@@ -8,10 +8,11 @@
 
 namespace render {
 
-// Draws words and simple shapes into an image, with the fonts that come with Windows.
+// Draws words and simple shapes into an image, with the fonts that come with Windows
+// and the lettering that was made for this game.
 class Painter {
 public:
-    enum class Face { condensed, plain, stencil };
+    enum class Face { condensed, plain, stencil, title };  // `title` is our own
     struct Ink {
         std::uint32_t color = 0xffffff;  // 0xRRGGBB
         float cover = 1.0f;

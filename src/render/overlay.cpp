@@ -13,7 +13,7 @@
 namespace render {
 namespace {
 
-enum Kind { solid, hollow, part_of_circle, letter };
+enum Kind { solid, hollow, part_of_circle, letter, darkness, grain };
 
 }  // namespace
 
@@ -120,6 +120,19 @@ void Overlay::arc(float x, float y, float radius, float thickness, Color color, 
     const Spot half{radius + thickness / 2, radius + thickness / 2};
     const float shape_of[4] = {radius, thickness / 2, from - std::floor(from), share};
     shape(part_of_circle, {x, y}, half, {1, 0}, 1.0f, shape_of, color, color);
+}
+
+void Overlay::dusk(float x, float y, float width, float height, float light_x, float light_y, float reach, Color color) {
+    const Spot half{width / 2, height / 2};
+    const float shape_of[4] = {light_x - x - half.x, light_y - y - half.y, reach, 0};
+    shape(darkness, {x + half.x, y + half.y}, half, {1, 0}, 0.0f, shape_of, color, color);
+}
+
+void Overlay::film(Size size, float strength, float time) {
+    const Spot half{static_cast<float>(size.width) / 2, static_cast<float>(size.height) / 2};
+    // Another grain 24 times a second, as in the cinema.
+    const float shape_of[4] = {half.x, half.y, std::fmod(std::floor(time * 24.0f), 61.0f), strength};
+    shape(grain, half, half, {1, 0}, 0.0f, shape_of, {0, 0, 0, 1}, {0, 0, 0, 1});
 }
 
 Overlay::Font& Overlay::font(Face face, int height) {

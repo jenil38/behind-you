@@ -4,10 +4,13 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <map>
 #include <string>
 #include <utility>
+
+#include "title_face.hpp"
 
 namespace render {
 namespace {
@@ -39,6 +42,7 @@ public:
     Canvas& operator=(const Canvas&) = delete;
 
     void choose(Painter::Face face, int height) {
+        assert(face != Painter::Face::title);  // Windows does not know that one
         auto& font = fonts_[{face, height}];
         if (!font) {
             const char* name = face == Painter::Face::condensed ? "Bahnschrift Condensed"
@@ -110,6 +114,13 @@ void Painter::put(int x, int y, Ink ink, float share) {
 }
 
 int Painter::text_width(int height, std::string_view words, Face face) {
+    if (face == Face::title) {
+        float width = 0.0f;
+        for (const char c : words) {
+            width += title_face::advance(c) * static_cast<float>(height);
+        }
+        return static_cast<int>(width + 0.5f);
+    }
     Canvas canvas(1, 1);
     canvas.choose(face, height);
     return canvas.measure(words).cx;
@@ -117,6 +128,23 @@ int Painter::text_width(int height, std::string_view words, Face face) {
 
 int Painter::text(int x, int y, int height, std::string_view words, Ink ink, Face face) {
     const int width = text_width(height, words, face);
+    if (face == Face::title) {
+        float at = static_cast<float>(x);
+        for (const char c : words) {
+            const float next = at + title_face::advance(c) * static_cast<float>(height);
+            const int wide = static_cast<int>(next - at) + 2;
+            const std::vector<std::uint8_t> letter = title_face::draw(c, height, 1, 0, wide, height);
+            for (int row = 0; row < height; ++row) {
+                for (int column = 0; column < wide; ++column) {
+                    if (const std::uint8_t cover = letter[static_cast<std::size_t>(row * wide + column)]) {
+                        put(static_cast<int>(at) + column - 1, y + row, ink, static_cast<float>(cover) / 255.0f);
+                    }
+                }
+            }
+            at = next;
+        }
+        return width;
+    }
     Canvas canvas(width + 4, height + 4);
     canvas.choose(face, height);
     canvas.clear();
@@ -194,8 +222,11 @@ Picture Painter::take() const {
 }
 
 Letters::Letters(Painter::Face face, int pixels) : width(1024) {
+    const bool own = face == Painter::Face::title;
     Canvas canvas(width, pixels * 2);
-    canvas.choose(face, pixels);
+    if (!own) {
+        canvas.choose(face, pixels);
+    }
     constexpr int border = 3;
     const auto line = static_cast<float>(pixels);
     int x = 0;
@@ -204,19 +235,30 @@ Letters::Letters(Painter::Face face, int pixels) : width(1024) {
     const int row_height = pixels + 2 * border;
     rows.resize(static_cast<std::size_t>(width * row_height), 0);
     for (char c = ' '; c <= '~'; ++c) {
+        if (own && c >= 'a' && c <= 'z') {
+            letters.push_back(letters[static_cast<std::size_t>(c - 'a' + 'A' - ' ')]);
+            continue;
+        }
         const std::string_view one(&c, 1);
-        const int advance = canvas.measure(one).cx;
+        const float exact = own ? title_face::advance(c) * line : static_cast<float>(canvas.measure(one).cx);
+        const int advance = static_cast<int>(std::ceil(exact));
         const int box = advance + 2 * border + 4;  // slanted parts may stick out
         if (x + box > width) {
             x = 0;
             y += row_height;
             rows.resize(static_cast<std::size_t>(width * (y + row_height)), 0);
         }
-        canvas.clear();
-        canvas.write(border + 2, border, one);
+        std::vector<std::uint8_t> drawn;
+        if (own) {
+            drawn = title_face::draw(c, pixels, border + 2, border, box, row_height);
+        } else {
+            canvas.clear();
+            canvas.write(border + 2, border, one);
+        }
         for (int row = 0; row < row_height; ++row) {
             for (int column = 0; column < box; ++column) {
-                rows[static_cast<std::size_t>((y + row) * width + x + column)] = canvas.cover(column, row);
+                rows[static_cast<std::size_t>((y + row) * width + x + column)] =
+                    own ? drawn[static_cast<std::size_t>(row * box + column)] : canvas.cover(column, row);
             }
         }
         Letter letter;
@@ -228,7 +270,7 @@ Letters::Letters(Painter::Face face, int pixels) : width(1024) {
         letter.top = static_cast<float>(-border) / line;
         letter.width = static_cast<float>(box) / line;
         letter.height = static_cast<float>(row_height) / line;
-        letter.advance = static_cast<float>(advance) / line;
+        letter.advance = exact / line;
         letters.push_back(letter);
         x += box;
     }

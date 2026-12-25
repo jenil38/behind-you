@@ -1,10 +1,12 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <future>
 #include <memory>
 #include <string>
 
+#include "arena_map.hpp"
 #include "client/hud.hpp"
 #include "client/stage.hpp"
 #include "host/host.hpp"
@@ -23,6 +25,7 @@ struct Launch {
     std::string address;  // join this at once
     std::string name;
     bool windowed = false;
+    bool behind = false;  // the other windows, to leave whoever is working there alone
     bool solo = false;    // start with computer players at once
     bool demo = false;    // and let one of them play here too
     int level = 0;
@@ -50,6 +53,14 @@ private:
     void page_paused();
     void page_problem();
     void open(Page page);
+    // Nothing on the screen changes at once. What comes next waits until the old page
+    // has faded, or until the whole screen is black.
+    void after_fade(bool black, std::function<void()> then);
+    void go(Page page);
+    // A place appears only after the screen that was shown while it was built has gone.
+    bool revealed(bool there);
+    void draw_menu();
+    void draw_curtain(float seconds);
     void settings_changed();
 
     void start_hosted(bool open_to_network);
@@ -90,6 +101,16 @@ private:
     float intro_ = 0.0f;       // seconds into the opening, for as long as it runs
     bool opening_ = true;      // it has not ended yet
     enum class Cue { none, intro, title } cue_ = Cue::none;  // to be heard after this frame
+    std::function<void()> next_;  // what waits for the old screen to fade
+    bool next_is_black_ = false;
+    bool covering_ = false;       // this frame wants the screen to go black
+    bool building_ = false;       // the screen for loading was shown last
+    float curtain_ = 0.0f;        // 1: all is black
+    float page_veil_ = 0.0f;      // 1: the page of the menu cannot be seen
+    float results_ = 0.0f;        // how far evening has come over the end of a level
+    float clock_ = 0.0f;
+    float frame_seconds_ = 0.0f;
+    MapLamp lamp_;
     int heard_level_ = -1;  // the place that sounds, or -1 while nothing is shown
 };
 

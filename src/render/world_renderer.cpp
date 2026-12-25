@@ -117,6 +117,17 @@ float halton(int i, int base) {
 void attach(GLenum where, GLuint texture) {
     glFramebufferTexture2D(GL_FRAMEBUFFER, where, GL_TEXTURE_2D, texture, 0);
 }
+// New images can hold leftovers of deleted ones.
+void blank(GLuint texture, int levels = 1) {
+    const Framebuffer target;
+    const std::array<float, 4> nothing{};
+    glBindFramebuffer(GL_FRAMEBUFFER, target);
+    for (int level = 0; level < levels; ++level) {
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, level);
+        glClearBufferfv(GL_COLOR, 0, nothing.data());
+    }
+}
+
 void attach(GLuint framebuffer, std::initializer_list<GLuint> colors, GLuint depth = 0) {
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
     std::array<GLenum, 2> slots{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
@@ -129,6 +140,8 @@ void attach(GLuint framebuffer, std::initializer_list<GLuint> colors, GLuint dep
         attach(GL_DEPTH_ATTACHMENT, depth);
     }
 }
+
+constexpr int mirror_levels = 6;
 
 // Images whose size follows the window.
 struct Targets {
@@ -175,9 +188,17 @@ struct Targets {
         }
         mirror_size = {static_cast<int>(static_cast<float>(window.width) * settings.mirror_share),
                        static_cast<int>(static_cast<float>(window.height) * settings.mirror_share)};
-        image_2d(mirror, GL_R11F_G11F_B10F, mirror_size, GL_LINEAR, 6);
+        image_2d(mirror, GL_R11F_G11F_B10F, mirror_size, GL_LINEAR, mirror_levels);
         image_2d(mirror_depth, GL_DEPTH_COMPONENT24, mirror_size, GL_NEAREST);
         attach(mirror_target, {mirror}, mirror_depth);
+        for (const GLuint texture : {GLuint(light), GLuint(motion), GLuint(fresh), GLuint(haze[0]), GLuint(haze[1]),
+                                     GLuint(haze_distances), GLuint(past[0]), GLuint(past[1])}) {
+            blank(texture);
+        }
+        for (const Texture& texture : glow) {
+            blank(texture);
+        }
+        blank(mirror, mirror_levels);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
 };
@@ -702,7 +723,7 @@ void WorldRenderer::Impl::draw(const Scene& scene, Size screen) {
     // Shadows. A flash of lightning is a sun that shines for a moment.
     stopwatch.part("shadows");
     const bool stormy = level->look.weather == Weather::storm;
-    frame.haze.w *= scene.mist;
+    frame.haze.w = std::max(frame.haze.w, scene.mist);
     glEnable(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(1.5f, 2.0f);
     if (stormy && scene.flash > 0.01f) {

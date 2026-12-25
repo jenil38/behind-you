@@ -41,9 +41,10 @@ Ui::Row Ui::row(std::string_view label, std::string_view note, bool enabled) {
     }
     const float left = x_ - 24 * unit_;
     const float across = width_ + 24 * unit_;
-    draw_.rectangle(left, y_, across, height, out.chosen ? render::Color{0.20f, 0.17f, 0.10f, 0.88f} : render::Color{0.05f, 0.065f, 0.07f, 0.66f}, 10 * unit_);
+    ink::plate(draw_, left, y_, across, height, unit_, 0.62f, out.chosen);
     if (out.chosen) {
-        draw_.outline(left, y_, across, height, 2 * unit_, ink::amber, 10 * unit_);
+        draw_.fade(left, y_, across, height, {1.0f, 0.70f, 0.25f, 0.24f}, {1.0f, 0.70f, 0.25f, 0.02f});
+        draw_.rectangle(left, y_, 5 * unit_, height, ink::amber);
     }
     ink::write(draw_, x_, y_ + 8 * unit_, 40 * unit_, label, !enabled ? ink::faded(ink::dim, 0.5f) : out.chosen ? ink::white : ink::dim);
     y_ += height + 10 * unit_;
@@ -61,8 +62,8 @@ bool Ui::main_button(std::string_view label, std::string_view note) {
     const Row r = row(label, note, true);
     const float left = x_ - 24 * unit_;
     const float across = width_ + 24 * unit_;
-    draw_.rectangle(left, y, across, 58 * unit_, r.chosen ? render::Color{1.0f, 0.78f, 0.34f, 1.0f} : render::Color{0.86f, 0.60f, 0.20f, 1.0f}, 10 * unit_);
-    draw_.text(left + across / 2, y + 7 * unit_, 42 * unit_, label, {0.08f, 0.06f, 0.03f, 1.0f}, Align::center);
+    draw_.rectangle(left, y, across, 58 * unit_, r.chosen ? render::Color{1.0f, 0.78f, 0.34f, 1.0f} : render::Color{0.80f, 0.55f, 0.19f, 1.0f}, 2 * unit_);
+    draw_.text(left + across / 2, y + 1 * unit_, 58 * unit_, label, {0.08f, 0.06f, 0.03f, 1.0f}, Align::center, render::Overlay::Face::title);
     return r.clicked || (r.chosen && window_.key_pressed(Key::enter));
 }
 
@@ -100,9 +101,9 @@ bool Ui::slider(std::string_view label, float& value, std::string_view note) {
     const float left = x_ + width_ - 20 * unit_ - length;
     const float y = r.y + 28 * unit_;
     const render::Color color = r.chosen ? ink::amber : ink::dim;
-    draw_.rectangle(left, y - 2 * unit_, length, 4 * unit_, {1, 1, 1, 0.25f}, 2 * unit_);
-    draw_.rectangle(left, y - 2 * unit_, length * value, 4 * unit_, color, 2 * unit_);
-    draw_.rectangle(left + length * value - 9 * unit_, y - 9 * unit_, 18 * unit_, 18 * unit_, color, 9 * unit_);
+    draw_.rectangle(left, y - 2 * unit_, length, 4 * unit_, {1, 1, 1, 0.25f});
+    draw_.rectangle(left, y - 2 * unit_, length * value, 4 * unit_, color);
+    draw_.rectangle(left + length * value - 9 * unit_, y - 9 * unit_, 18 * unit_, 18 * unit_, color, 2 * unit_);
     const float before = value;
     if (r.clicked && cursor_.x > left - 20 * unit_) {
         dragging_ = true;

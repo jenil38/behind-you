@@ -8,9 +8,10 @@
 
 namespace {
 
-constexpr const char* usage = "Usage: client [address[:port]] [name] [--window] [--solo] [--demo] [--level 1-4]\n"
+constexpr const char* usage = "Usage: client [address[:port]] [name] [--window] [--behind] [--solo] [--demo] [--level 1-4]\n"
                               "  address   join this game at once instead of showing the menu\n"
                               "  --window  do not fill the screen\n"
+                              "  --behind  open behind the other windows\n"
                               "  --solo    start at once, with computer players\n"
                               "  --demo    the same, and the computer plays for you too\n"
                               "  --level   the first level of a game started here\n";
@@ -24,6 +25,8 @@ int main(int argc, char** argv) try {
         const std::string_view argument = argv[i];
         if (argument == "--window") {
             launch.windowed = true;
+        } else if (argument == "--behind") {
+            launch.behind = true;
         } else if (argument == "--solo") {
             launch.solo = true;
         } else if (argument == "--demo") {

@@ -44,6 +44,11 @@ public:
     // Part of a circle, clockwise. `from` and `share` count full turns, from the top.
     void arc(float x, float y, float radius, float thickness, Color color, float from = 0.0f, float share = 1.0f);
 
+    // Darkness over a rectangle, except around a light that reaches so far.
+    void dusk(float x, float y, float width, float height, float light_x, float light_y, float reach, Color color);
+    // What an old film does to a picture: dark corners and restless grain, over everything.
+    void film(Size size, float strength, float time);
+
     // `height` is that of the line. Returns the width.
     float text(float x, float y, float height, std::string_view words, Color color, Align align = Align::left,
                Face face = Face::condensed);

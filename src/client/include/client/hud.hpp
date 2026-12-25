@@ -26,7 +26,15 @@ inline render::Color faded(render::Color c, float share) { return {c.r, c.g, c.b
 render::Color of_player(sim::PlayerId id);
 // Text with a shadow, readable on any background. Returns its width.
 float write(render::Overlay& overlay, float x, float y, float height, std::string_view words, render::Color color,
+            render::Overlay::Align align = render::Overlay::Align::left, render::Overlay::Face face = render::Overlay::Face::condensed);
+// The same in the lettering of the titles.
+float title(render::Overlay& overlay, float x, float y, float height, std::string_view words, render::Color color,
             render::Overlay::Align align = render::Overlay::Align::left);
+// The dark plate that everything on the screen is written on. Important ones are
+// `marked`: they get brackets at two corners. `u` is a pixel on a screen 1080 high.
+void plate(render::Overlay& overlay, float x, float y, float width, float height, float u, float strength = 0.66f, bool marked = false);
+// Smoothly from 0 to 1 while x goes from one value to the other.
+float ease(float from, float to, float x);
 }  // namespace ink
 
 // Everything written over the picture while playing: where to go, who needs help,
@@ -47,8 +55,9 @@ public:
     void draw(render::Overlay& overlay, const Input& input);
     void open_map(bool open) { map_open_ = open; }
 
-    // A full screen for the time before a level can be seen.
-    static void draw_loading(render::Overlay& overlay, render::Size size, int level, float progress);
+    // A full screen for the time before a level can be seen. `texts` fades what is
+    // written there, to make room for a menu.
+    static void draw_loading(render::Overlay& overlay, render::Size size, int level, float progress, float time, float texts = 1.0f);
 
 private:
     struct Alarm {

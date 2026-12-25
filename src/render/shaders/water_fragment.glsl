@@ -46,7 +46,9 @@ void main() {
 
     vec4 at = mirror_matrix * vec4(world, 1.0);
     vec2 screen = at.xy / at.w * 0.5 + 0.5 + vec2(n.x, n.z * 1.5) * vec2(0.20, 0.34) / (1.0 + away * 0.10);
-    vec3 image = textureLod(mirror_image, clamp(screen, 0.002, 0.985) * mirror_point.w, 0.6 + min(away * 0.05, 1.5)).rgb;
+    float level = 0.6 + min(away * 0.05, 1.5);
+    vec2 last = 1.0 - 1.5 * exp2(level) / (vec2(textureSize(mirror_image, 0)) * mirror_point.w);  // of the part that was drawn
+    vec3 image = textureLod(mirror_image, clamp(screen, vec2(0.002), last) * mirror_point.w, level).rgb;
     float bounce = 0.022 + 0.978 * pow(1.0 - s.nv, 5.0);
     result += image * bounce * (1.0 - 0.7 * scum);
     for (int i = 0; i < counts.x; ++i) {

@@ -25,6 +25,7 @@ struct WindowOptions {
     int height = 720;
     const char* title = "Behind You";
     bool visible = true;
+    bool in_front = true;  // otherwise it opens behind the other windows and leaves them the keyboard
 };
 
 // Owns the OS window and its OpenGL context. Only one may exist at a time, and
@@ -50,13 +51,14 @@ public:
     double refresh_interval() const;
 
     bool focused() const;
-    bool key_down(Key key) const;
+    // As of the last call of poll_events().
+    bool key_down(Key key) const { return down_[static_cast<std::size_t>(key)]; }
     // Went down between the last two calls of poll_events().
     bool key_pressed(Key key) const;
     // Any key or button of the game.
     bool anything_pressed() const;
-    bool left_mouse_down() const;
-    bool right_mouse_down() const;
+    bool left_mouse_down() const { return left_down_; }
+    bool right_mouse_down() const { return right_down_; }
     bool left_mouse_pressed() const { return click_; }
     // Of the free cursor, in pixels from the top left.
     MouseDelta cursor() const;
@@ -83,7 +85,8 @@ private:
     double last_y_ = 0.0;
     std::array<bool, static_cast<std::size_t>(Key::count)> down_{};
     std::array<bool, static_cast<std::size_t>(Key::count)> pressed_{};
-    bool mouse_was_down_ = false;
+    bool left_down_ = false;
+    bool right_down_ = false;
     bool click_ = false;
     bool paste_was_down_ = false;
     std::string typed_;

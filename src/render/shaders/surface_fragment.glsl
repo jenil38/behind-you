@@ -181,10 +181,13 @@ void main() {
         // Uneven wet ground draws lamps out into long streaks.
         float stretch = 0.006 + 0.16 * roughness;
         float level = clamp(roughness * 9.0, 0.5, 5.0);
+        // Only a part of the image is drawn each time. The blurred versions near its edge
+        // hold some of what lies beyond.
+        vec2 last = 1.0 - 1.5 * exp2(level) / (vec2(textureSize(mirror_image, 0)) * mirror_point.w);
         vec3 image = vec3(0.0);
         for (int i = 0; i < 4; ++i) {
             vec2 tap = screen + vec2(0.0, (float(i) - 1.5 + dither_now(gl_FragCoord.xy) - 0.5) * stretch);
-            image += textureLod(mirror_image, clamp(tap, 0.002, 0.985) * mirror_point.w, level).rgb;
+            image += textureLod(mirror_image, clamp(tap, vec2(0.002), last) * mirror_point.w, level).rgb;
         }
         image *= 0.25;
         seen = mix(image, seen, smoothstep(0.42, 0.62, roughness));

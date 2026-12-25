@@ -1109,7 +1109,8 @@ struct Stage::Impl {
         hands.fall = towards(hands.fall, 0.0f, 8.0f, seconds);
         hands.reload = reload;
         hands.carry = towards(hands.carry, carrying ? 1.0f : 0.0f, 9.0f, seconds);
-        hands.lowered = towards(hands.lowered, is_down || !own ? 1.0f : 0.0f, 8.0f, seconds);
+        const bool over = view.phase == sim::Phase::cleared || view.phase == sim::Phase::failed || view.phase == sim::Phase::won;
+        hands.lowered = towards(hands.lowered, is_down || !own || over ? 1.0f : 0.0f, over ? 4.0f : 8.0f, seconds);
     }
     bool own_shot = false;
 

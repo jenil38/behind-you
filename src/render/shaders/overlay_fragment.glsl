@@ -26,6 +26,17 @@ void main() {
             float pixels = 6.2831853 * length(local);
             cover *= clamp(past * pixels + 0.5, 0.0, 1.0) * clamp((shape.w - past) * pixels + 0.5, 0.0, 1.0);
         }
+    } else if (kind == 4) {  // darkness: where the light stands, how far it reaches
+        cover = smoothstep(0.12, 1.0, length(local - shape.xy) / shape.z);
+    } else if (kind == 5) {  // film: half size, which picture it is, strength
+        vec2 off = local / shape.xy;
+        float corners = 0.70 * smoothstep(0.35, 2.0, dot(off, off)) * shape.w;
+        float speck = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233)) + shape.z * 7.13) * 43758.5453) - 0.5;
+        float grain = abs(speck) * 0.13 * shape.w;
+        // The grain lies over the dark corners; both as one layer.
+        float both = 1.0 - (1.0 - corners) * (1.0 - grain);
+        pixel = vec4(vec3(step(0.0, speck) * grain / max(both, 1e-4)), color.a * both);
+        return;
     } else {
         cover = texture(letters, local).r;
     }

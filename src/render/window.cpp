@@ -18,6 +18,8 @@
 // After windows.h
 #include <dwmapi.h>
 #include <timeapi.h>
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
 
 namespace render {
 namespace {
@@ -70,7 +72,7 @@ Window::Window(const WindowOptions& options) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_VISIBLE, options.visible ? GLFW_TRUE : GLFW_FALSE);
+    glfwWindowHint(GLFW_VISIBLE, options.visible && options.in_front ? GLFW_TRUE : GLFW_FALSE);
     glfwWindowHint(GLFW_DEPTH_BITS, 0);
 #ifndef NDEBUG
     glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GLFW_TRUE);
@@ -89,6 +91,9 @@ Window::Window(const WindowOptions& options) {
             static_cast<Window*>(glfwGetWindowUserPointer(handle))->typed_ += static_cast<char>(letter);
         }
     });
+    // A quick tap counts even if it is over before the next frame begins.
+    glfwSetInputMode(handle_, GLFW_STICKY_KEYS, GLFW_TRUE);
+    glfwSetInputMode(handle_, GLFW_STICKY_MOUSE_BUTTONS, GLFW_TRUE);
     glfwMakeContextCurrent(handle_);
     if (!gladLoadGL(glfwGetProcAddress)) {
         glfwDestroyWindow(handle_);
@@ -96,6 +101,9 @@ Window::Window(const WindowOptions& options) {
         throw std::runtime_error("Could not load the OpenGL functions");
     }
     glfwSwapInterval(0);  // see swap_buffers()
+    if (options.visible && !options.in_front) {
+        SetWindowPos(glfwGetWin32Window(handle_), HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
     timeBeginPeriod(1);  // sleep in steps of 1 ms, not 16
 
 #ifndef NDEBUG
@@ -115,15 +123,20 @@ Window::~Window() {
 bool Window::should_close() const { return glfwWindowShouldClose(handle_) != 0; }
 
 void Window::poll_events() {
-    glfwPollEvents();
+    if (glfwGetWindowAttrib(handle_, GLFW_ICONIFIED)) {
+        glfwWaitEventsTimeout(0.015);  // nothing to show, so nothing to hurry for
+    } else {
+        glfwPollEvents();
+    }
     for (std::size_t i = 0; i < down_.size(); ++i) {
-        const bool now = key_down(static_cast<Key>(i));
+        const bool now = glfwGetKey(handle_, to_glfw(static_cast<Key>(i))) == GLFW_PRESS;
         pressed_[i] = now && !down_[i];
         down_[i] = now;
     }
-    const bool mouse = left_mouse_down();
-    click_ = mouse && !mouse_was_down_;
-    mouse_was_down_ = mouse;
+    const bool left = glfwGetMouseButton(handle_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+    click_ = left && !left_down_;
+    left_down_ = left;
+    right_down_ = glfwGetMouseButton(handle_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
     const auto held = [&](int key) { return glfwGetKey(handle_, key) == GLFW_PRESS; };
     const bool paste = (held(GLFW_KEY_LEFT_CONTROL) || held(GLFW_KEY_RIGHT_CONTROL)) && held(GLFW_KEY_V);
     if (paste && !paste_was_down_) {
@@ -191,17 +204,11 @@ double Window::refresh_interval() const {
 }
 
 bool Window::focused() const { return glfwGetWindowAttrib(handle_, GLFW_FOCUSED) != 0; }
-bool Window::key_down(Key key) const { return glfwGetKey(handle_, to_glfw(key)) == GLFW_PRESS; }
-
 bool Window::key_pressed(Key key) const { return pressed_[static_cast<std::size_t>(key)]; }
 
 bool Window::anything_pressed() const {
     // The keys of the program itself come last and do not count.
     return click_ || std::any_of(pressed_.begin(), pressed_.begin() + static_cast<std::ptrdiff_t>(Key::f3), [](bool now) { return now; });
-}
-
-bool Window::right_mouse_down() const {
-    return glfwGetMouseButton(handle_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
 }
 
 MouseDelta Window::cursor() const {
@@ -258,10 +265,6 @@ void Window::set_fullscreen(bool fullscreen) {
 
 void Window::set_waits_for_screen(bool waits) {
     waits_ = waits;
-}
-
-bool Window::left_mouse_down() const {
-    return glfwGetMouseButton(handle_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
 }
 
 void Window::capture_cursor(bool captured) {
