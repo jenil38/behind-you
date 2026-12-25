@@ -3,6 +3,7 @@
 #include <glad/gl.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -17,25 +18,42 @@ enum Kind { solid, hollow, part_of_circle, letter, darkness, grain };
 
 }  // namespace
 
-struct Overlay::Font {
-    Letters letters;
-    Texture image;
-
-    Font(Face face, int height) : letters(face, height) {
+class Overlay::Font {
+public:
+    Font(Face face, int height) : letters_(face, height) {
+        const std::vector<std::uint8_t> nothing(static_cast<std::size_t>(Letters::width) * static_cast<std::size_t>(letters_.height()), 0);
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, image);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_R8, letters.width, letters.height);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, letters.width, letters.height, GL_RED, GL_UNSIGNED_BYTE,
-                        letters.cover.data());
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glBindTexture(GL_TEXTURE_2D, image_);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_R8, Letters::width, letters_.height());
+        fill(0, 0, Letters::width, letters_.height(), nothing);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        letters.cover = {};
     }
-    const Letters::Letter& find(char c) const {
-        return letters.letters[static_cast<std::size_t>((c >= ' ' && c <= '~' ? c : '?') - ' ')];
+    const Letters& letters() const { return letters_; }
+    GLuint image() const { return image_; }
+    // Makes sure that it can be seen in the image.
+    const Letters::Letter& use(char c) {
+        const Letters::Letter& letter = letters_.find(c);
+        bool& there = there_[static_cast<std::size_t>(letter.sign)];
+        if (!there) {
+            there = true;
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, image_);
+            fill(letter.x, letter.y, letter.width, letters_.part_height(), letters_.draw(letter));
+        }
+        return letter;
     }
+
+private:
+    static void fill(int x, int y, int width, int height, const std::vector<std::uint8_t>& cover) {
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, width, height, GL_RED, GL_UNSIGNED_BYTE, cover.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    }
+
+    Letters letters_;
+    Texture image_;
+    std::array<bool, 128> there_{};
 };
 
 Overlay::Overlay() : shader_({shaders::overlay_vertex}, {shaders::overlay_fragment}) {
@@ -138,7 +156,7 @@ void Overlay::film(Size size, float strength, float time) {
 Overlay::Font& Overlay::font(Face face, int height) {
     // Sizes change while a window is being resized. Forget the old ones then, but
     // never while waiting points still refer to them.
-    if (fonts_.size() > 40 && points_.empty()) {
+    if (fonts_.size() > 120 && points_.empty()) {
         fonts_.clear();
     }
     auto& found = fonts_[{face, height}];
@@ -150,10 +168,10 @@ Overlay::Font& Overlay::font(Face face, int height) {
 
 float Overlay::text_width(float height, std::string_view words, Face face) {
     const auto pixels = std::max(static_cast<int>(height + 0.5f), 4);
-    const Font& used = font(face, pixels);
+    const Letters& letters = font(face, pixels).letters();
     float width = 0.0f;
     for (const char c : words) {
-        width += used.find(c).advance * static_cast<float>(pixels);
+        width += letters.find(c).advance;
     }
     return width;
 }
@@ -161,32 +179,32 @@ float Overlay::text_width(float height, std::string_view words, Face face) {
 float Overlay::text(float x, float y, float height, std::string_view words, Color color, Align align, Face face) {
     color.a *= opacity_;
     const auto pixels = std::max(static_cast<int>(height + 0.5f), 4);
-    const Font& used = font(face, pixels);
+    Font& used = font(face, pixels);
     const float width = text_width(height, words, face);
     // On whole pixels, or the letters would blur.
     x = std::round(align == Align::left ? x : align == Align::center ? x - width / 2 : x - width);
     y = std::round(y);
-    const GLuint texture = used.image;
+    const GLuint texture = used.image();
     if (batches_.empty() || (batches_.back().texture != 0 && batches_.back().texture != texture)) {
         batches_.push_back({points_.size(), texture});
     }
     batches_.back().texture = texture;
-    const auto line = static_cast<float>(pixels);
+    const auto part_height = static_cast<float>(used.letters().part_height());
     for (const char c : words) {
-        const Letters::Letter& l = used.find(c);
-        const float left = x + l.left * line;
-        const float top = y + l.top * line;
-        const float right = left + l.width * line;
-        const float bottom = top + l.height * line;
-        const auto corner = [&](float px, float py, float u, float v) {
-            return Point{px, py, u, v, {}, color, letter};
+        const Letters::Letter& l = used.use(c);
+        const auto corner = [&](float right, float down) {
+            const float px = right * static_cast<float>(l.width);
+            const float py = down * part_height;
+            return Point{x - Letters::before + px, y - Letters::above + py,
+                         (static_cast<float>(l.x) + px) / static_cast<float>(Letters::width),
+                         (static_cast<float>(l.y) + py) / static_cast<float>(used.letters().height()), {}, color, letter};
         };
-        const Point a = corner(left, top, l.u0, l.v0);
-        const Point b = corner(right, top, l.u1, l.v0);
-        const Point c2 = corner(right, bottom, l.u1, l.v1);
-        const Point d = corner(left, bottom, l.u0, l.v1);
+        const Point a = corner(0, 0);
+        const Point b = corner(1, 0);
+        const Point c2 = corner(1, 1);
+        const Point d = corner(0, 1);
         points_.insert(points_.end(), {a, b, c2, a, c2, d});
-        x += l.advance * line;
+        x += l.advance;
     }
     return width;
 }

@@ -2,6 +2,7 @@
 #include <glad/gl.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "client/hud.hpp"
 #include "client/level_look.hpp"
 #include "client/stage.hpp"
+#include "render/lettering.hpp"
 #include "render/overlay.hpp"
 #include "render/shader.hpp"
 #include "render/window.hpp"
@@ -149,4 +151,45 @@ TEST_CASE("Texts and shapes land where they are put") {
     CHECK(red(150, 25) > 250);
     CHECK(red(50, 25) < 5);
     CHECK(red(150, 75) < 5);
+}
+
+TEST_CASE("Every letter has a part of the image to itself and fits into it") {
+    using render::Letters;
+    using Face = render::Painter::Face;
+    for (const Face face : {Face::condensed, Face::plain, Face::title}) {
+        for (const int pixels : {4, 11, 36, 158}) {
+            CAPTURE(static_cast<int>(face));
+            CAPTURE(pixels);
+            const Letters letters(face, pixels);
+            int right = 0;
+            int row = 0;
+            for (char c = ' '; c <= '~'; ++c) {
+                CAPTURE(c);
+                const Letters::Letter& letter = letters.find(c);
+                if (letter.sign == c) {  // small letters of the titles are the capitals again
+                    CHECK(letter.x >= (letter.y == row ? right : 0));
+                    CHECK(letter.y >= row);
+                    right = letter.x + letter.width;
+                    row = letter.y;
+                }
+                CHECK(letter.x + letter.width <= Letters::width);
+                CHECK(letter.y + letters.part_height() <= letters.height());
+                CHECK(letter.advance + 2 * Letters::before <= static_cast<float>(letter.width));
+                const std::vector<std::uint8_t> drawn = letters.draw(letter);
+                REQUIRE(drawn.size() == static_cast<std::size_t>(letter.width) * static_cast<std::size_t>(letters.part_height()));
+                int cut = 0;
+                for (std::size_t y = 0; y < drawn.size(); y += static_cast<std::size_t>(letter.width)) {
+                    cut += drawn[y] + drawn[y + static_cast<std::size_t>(letter.width) - 1];
+                }
+                if (face != Face::plain || pixels < 100) {  // on the screen, that one is never so large
+                    CHECK(cut == 0);  // nothing sticks out at the sides
+                }
+                if (pixels > 10 && std::isalnum(static_cast<unsigned char>(c))) {
+                    CHECK(*std::max_element(drawn.begin(), drawn.end()) > 100);
+                }
+            }
+            CHECK(letters.find('\x01').sign == '?');
+            CHECK(letters.find(static_cast<char>(0xe9)).sign == '?');
+        }
+    }
 }

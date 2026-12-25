@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string_view>
 #include <vector>
 
@@ -50,19 +51,39 @@ private:
     std::vector<std::uint8_t> pixels_;
 };
 
-// The letters of one font in one image, for writing on the screen.
-struct Letters {
+// The letters of one font at one size, for writing on the screen. At first it is only
+// planned where in one image each of them goes. They are drawn when they are needed,
+// because a whole alphabet takes longer than there is time for a frame.
+class Letters {
+public:
     struct Letter {
-        float u0 = 0, v0 = 0, u1 = 0, v1 = 0;  // where it is in the image
-        float left = 0, top = 0, width = 0, height = 0;  // of the drawn part, in line heights
-        float advance = 0;                               // to the next letter
+        char sign = ' ';
+        int x = 0, y = 0, width = 0;  // its part of the image, with an empty border
+        float advance = 0.0f;         // to the next letter
     };
-    int width = 0;
-    int height = 0;
-    std::vector<std::uint8_t> cover;  // row 0 at the top
-    std::vector<Letter> letters;      // from ' ' to '~'
-    // Includes a soft shadow-sized border around each letter.
-    explicit Letters(Painter::Face face, int pixels);
+    // How far each part begins to the left of its letter and above its line.
+    static constexpr int before = 5;
+    static constexpr int above = 3;
+
+    Letters(Painter::Face face, int pixels);
+    ~Letters();
+
+    static constexpr int width = 1024;  // of the image
+    int height() const { return height_; }
+    int part_height() const;
+    // A question mark for signs that there are not.
+    const Letter& find(char c) const;
+    // Row 0 at the top.
+    std::vector<std::uint8_t> draw(const Letter& letter) const;
+
+private:
+    struct Page;
+
+    Painter::Face face_;
+    int pixels_;
+    int height_ = 0;
+    std::vector<Letter> letters_;  // from ' ' to '~'
+    std::unique_ptr<Page> page_;   // where Windows draws them; none for our own lettering
 };
 
 }  // namespace render

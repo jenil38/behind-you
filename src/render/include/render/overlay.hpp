@@ -64,7 +64,7 @@ private:
         Color color;
         float kind;
     };
-    struct Font;
+    class Font;
     struct Batch {
         std::size_t first = 0;
         unsigned int texture = 0;  // 0: does not matter
