@@ -118,14 +118,12 @@ void attach(GLenum where, GLuint texture) {
     glFramebufferTexture2D(GL_FRAMEBUFFER, where, GL_TEXTURE_2D, texture, 0);
 }
 // New images can hold leftovers of deleted ones.
-void blank(GLuint texture, int levels = 1) {
+void blank(GLuint texture) {
     const Framebuffer target;
     const std::array<float, 4> nothing{};
     glBindFramebuffer(GL_FRAMEBUFFER, target);
-    for (int level = 0; level < levels; ++level) {
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, level);
-        glClearBufferfv(GL_COLOR, 0, nothing.data());
-    }
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    glClearBufferfv(GL_COLOR, 0, nothing.data());
 }
 
 void attach(GLuint framebuffer, std::initializer_list<GLuint> colors, GLuint depth = 0) {
@@ -198,7 +196,12 @@ struct Targets {
         for (const Texture& texture : glow) {
             blank(texture);
         }
-        blank(mirror, mirror_levels);
+        // Not this one, as its smaller versions are made by the driver. Clearing those as
+        // well froze the graphics card now and then (Intel Iris Xe, driver 101.5542).
+        const std::vector<std::uint32_t> black(static_cast<std::size_t>(mirror_size.width) * mirror_size.height, 0);
+        glBindTexture(GL_TEXTURE_2D, mirror);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, mirror_size.width, mirror_size.height, GL_RGB,
+                        GL_UNSIGNED_INT_10F_11F_11F_REV, black.data());
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
 };
