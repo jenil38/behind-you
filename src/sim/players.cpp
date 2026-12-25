@@ -299,6 +299,8 @@ void World::tend_players(float dt) {
     registry_.each<Player, Position, Health>([&](ecs::Entity, Player& player,
                                                  const Position& position, Health& health) {
         player.pickup_delay = std::max(0, player.pickup_delay - 1);
+        player.safe_ticks = std::max(0, player.safe_ticks - 1);
+        player.kill_cam_pause = std::max(0, player.kill_cam_pause - 1);
         if (!player.down) {
             if (++player.unhurt_ticks > healing_delay && health.current < health.maximum) {
                 player.healing += healing_per_second * dt;
@@ -328,7 +330,7 @@ void World::tend_players(float dt) {
 void World::hurt_player(ecs::Entity entity, int damage, Vec3 from) {
     Player& player = registry_.get<Player>(entity);
     Health& health = registry_.get<Health>(entity);
-    if (player.down || !hunting()) {
+    if (player.down || player.safe_ticks > 0 || !hunting()) {
         return;
     }
     health.current = std::max(0, health.current - damage);

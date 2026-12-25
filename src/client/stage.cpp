@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 #include "bodies.hpp"
+#include "client_core/kill_cam.hpp"
 #include "ecs/registry.hpp"
 #include "pose.hpp"
 #include "sim/level.hpp"
@@ -202,6 +203,8 @@ struct Stage::Impl {
     std::uint8_t warnings = 255;
     std::uint8_t kills = 255;  // shouted so far
     bool trigger_was_down = false;
+    bool watching = false;  // through the second camera of a kill-cam
+    Vec3 watched;
 
     // The place.
     float power = 1.0f;
@@ -225,7 +228,8 @@ struct Stage::Impl {
     bool sunny() const { return place().tell == sim::Tell::shadow && scene.night < 0.5f; }
     const sim::Level& place() const { return sim::levels()[static_cast<std::size_t>(std::max(level, 0))]; }
     void play(Sound sound, Vec3 at, float volume = 1.0f, float spread = 0.06f, float delay = 0.0f) {
-        cues.push_back({sound, at, false, volume, between(1 - spread, 1 + spread), delay});
+        const float tempo = watching ? 0.62f : 1.0f;  // slow motion sounds deeper
+        cues.push_back({sound, at, false, volume, between(1 - spread, 1 + spread) * tempo, delay});
     }
     void play_here(Sound sound, float volume = 1.0f, float pitch = 1.0f, float delay = 0.0f) {
         cues.push_back({sound, {}, true, volume, pitch, delay});
@@ -386,7 +390,7 @@ struct Stage::Impl {
     }
 
     void body(const BodyIds& ids, std::uint32_t bones, Rgb color, Rgb tint, float glow, Rgb outline, bool visible, bool mirrored) {
-        Instance plain{.mesh = ids.plain, .first_bone = bones, .tint = tint, .outline = outline, .visible = visible, .mirrored = mirrored, .rough = ids.rough_plain};
+        Instance plain{.mesh = ids.plain, .first_bone = bones, .tint = tint, .outline = watching ? Rgb{} : outline, .visible = visible, .mirrored = mirrored, .rough = ids.rough_plain};
         scene.instances.push_back(plain);
         if (ids.has_colored) {
             Instance colored = plain;
@@ -838,6 +842,7 @@ struct Stage::Impl {
             case sim::EventKind::job_step:
                 play(Sound::job_step, event.position, 1.2f, 0.02f);
                 break;
+            case sim::EventKind::kill_cam: break;  // see cut()
         }
     }
     std::vector<sim::PlayerId> flashes;
@@ -1019,6 +1024,7 @@ struct Stage::Impl {
 
     void see(const sim::Snapshot& view, const sim::CharacterState* own, const Self& self, float seconds) {
         render::Camera& camera = scene.camera;
+        camera.vertical_fov = render::Camera{}.vertical_fov;
         const bool is_down = own && own->down;
         const bool carrying = own && own->carrying;
         const Vec3 position = self.has_position ? self.position : own ? own->position : Vec3{0, 1, 0};
@@ -1114,8 +1120,37 @@ struct Stage::Impl {
     }
     bool own_shot = false;
 
+    // From the player's own eyes to the second camera, or back.
+    void cut(bool to_second, sim::NetId self) {
+        watching = to_second;
+        eye_known = false;
+        kick = shake = hurt = struck_strength = own_flash = was_up = 0.0f;
+        own_shot = false;
+        if (const auto body = people.find(self); body != people.end()) {
+            things.get<Motion>(body->second).fresh = true;  // seen elsewhere from now on
+        }
+        if (to_second) {
+            kills = 255;  // this one has a sound of its own
+            play_here(Sound::kill_cam);
+        }
+    }
+    void watch(const KillCam& cam, const sim::Snapshot& view) {
+        for (const sim::MonsterState& m : view.monsters) {
+            if (m.id == cam.monster()) {
+                watched = m.position;
+            }
+        }
+        const KillCam::View shot = cam.view(watched);
+        scene.camera = {shot.position, shot.yaw, shot.pitch, 0.035f, shot.vertical_fov};
+        // A lamp beside the camera, so that nothing about it stays in the dark.
+        const Vec3 lamp_at = shot.position + math::right_direction(shot.yaw) * 0.8f + Vec3{0, 0.9f, 0};
+        const Vec3 beam = watched + Vec3{0, 0.1f, 0} - lamp_at;
+        const float strength = 26.0f * std::clamp(math::dot(beam, beam) / 10.0f, 0.6f, 3.2f);  // as bright from further away
+        scene.flashlights.insert(scene.flashlights.begin(), {lamp_at, math::normalize(beam), strength});
+    }
+
     void show_hands() {
-        if (hands.lowered > 0.97f) {
+        if (hands.lowered > 0.97f || watching) {
             return;
         }
         const Mat4 camera = camera_place();
@@ -1184,6 +1219,9 @@ struct Stage::Impl {
         scene.dread = dread * (0.75f + 0.25f * std::exp(-beat * 5.0f));
         scene.hurt = std::max(hurt, 0.45f * weak);
         scene.gray = towards(scene.gray, is_down || view.phase == sim::Phase::failed ? 0.75f : 0.0f, 2.5f, seconds);
+        if (watching) {
+            scene.dread = scene.hurt = scene.gray = 0.0f;
+        }
     }
 };
 
@@ -1237,13 +1275,16 @@ void Stage::update(const sim::Snapshot& view, std::span<const sim::Event> events
         s.enter(view.level);
         s.eye_known = false;
     }
-    if (view.phase != s.phase) {
+    if ((self.kill_cam != nullptr) != s.watching) {
+        s.cut(self.kill_cam != nullptr, view.self);
+    }
+    if (view.phase != s.phase && !s.watching) {
         if (view.phase == sim::Phase::playing && s.phase == sim::Phase::briefing) s.play_here(Sound::begin);
         if (view.phase == sim::Phase::cleared) s.play_here(Sound::cleared);
         if (view.phase == sim::Phase::failed) s.play_here(Sound::failed);
         if (view.phase == sim::Phase::won) s.play_here(Sound::won);
+        s.phase = view.phase;
     }
-    s.phase = view.phase;
 
     render::Scene& scene = s.scene;
     scene.time = s.time;
@@ -1265,7 +1306,11 @@ void Stage::update(const sim::Snapshot& view, std::span<const sim::Event> events
 
     if (me) {
         const bool was_carrying = s.hands.carry > 0.5f;
-        s.show_person(*me, true, self.has_position ? self.position : me->position, self.yaw, self.pitch, seconds);
+        if (s.watching) {
+            s.show_person(*me, false, me->position, me->yaw, me->pitch, seconds);  // as the others see it
+        } else {
+            s.show_person(*me, true, self.has_position ? self.position : me->position, self.yaw, self.pitch, seconds);
+        }
         if (me->carrying && !was_carrying && s.hands.carry < 0.1f) {
             s.play_here(Sound::pick_up);
         }
@@ -1274,10 +1319,14 @@ void Stage::update(const sim::Snapshot& view, std::span<const sim::Event> events
             s.was_down = me->down;
         }
     }
-    s.see(view, me, self, seconds);
+    if (s.watching) {
+        s.watch(*self.kill_cam, view);
+    } else {
+        s.see(view, me, self, seconds);
+    }
 
     // The player's own lamp comes first.
-    if (!s.sunny() && me) {
+    if (!s.sunny() && me && !s.watching) {
         const Mat4 camera = s.camera_place();
         const float lit = me->down ? 8.0f : 24.0f;
         scene.flashlights.push_back({math::transform_point(camera, {0.14f, -0.12f, -0.15f}),
@@ -1292,7 +1341,7 @@ void Stage::update(const sim::Snapshot& view, std::span<const sim::Event> events
         s.show_monster(state, seconds);
     }
     for (const sim::Event& event : events) {
-        s.react(event, my_id, self);
+        s.react(event, s.watching ? sim::no_player : my_id, self);
     }
     for (const sim::PlayerId shooter : std::exchange(s.flashes, {})) {
         std::vector<Mat4> rifles;
@@ -1305,7 +1354,7 @@ void Stage::update(const sim::Snapshot& view, std::span<const sim::Event> events
             s.muzzle_flash(place);
         }
     }
-    s.show_bullets(view, my_id);
+    s.show_bullets(view, s.watching ? sim::no_player : my_id);
     s.show_jobs(view);
     s.forget_missing();
     s.show_hands();

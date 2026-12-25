@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "client/plan.hpp"
+#include "client_core/kill_cam.hpp"
 #include "sim/level.hpp"
 
 namespace client {
@@ -168,7 +169,8 @@ void Hud::notice(const Input& in) {
     const sim::Snapshot& view = in.view;
     time_ += in.seconds;
     phase_age_ += in.seconds;
-    if (view.phase != phase_) {
+    const bool watching = in.kill_cam && in.kill_cam->running();  // the results can wait
+    if (view.phase != phase_ && !watching) {
         phase_ = view.phase;
         phase_age_ = 0.0f;
         if (phase_ == Phase::briefing) {
@@ -813,12 +815,43 @@ void Hud::banners(const Frame& f) {
     }
 }
 
+// The picture of the second camera: what it was, and nothing else.
+void Hud::kill_card(const Frame& f, const KillCam& cam) {
+    Overlay& draw = f.draw;
+    const float u = f.u;
+    const float t = cam.time();
+    draw.fade(0, 0, f.w * 0.5f, f.h, {0.004f, 0.006f, 0.008f, 0.62f * ease(0.0f, 0.4f, t)}, {0, 0, 0, 0});
+    draw.film(f.in.size, 0.75f, time_);
+    const float bar = 118 * u;  // as in the opening
+    draw.rectangle(0, 0, f.w, bar, {0, 0, 0, 1});
+    draw.rectangle(0, f.h - bar, f.w, bar, {0, 0, 0, 1});
+
+    const float x = (110 + 12 * t) * u;  // never quite still
+    const float y = f.h * 0.60f;
+    write(draw, x, y, 36 * u, "This is what was hunting you", faded(amber, ease(0.45f, 0.90f, t)));
+    const float wide = ink::title(draw, x, y + 34 * u, 190 * u, kind_name(cam.kind()), faded(white, ease(0.12f, 0.45f, t)));
+    draw.rectangle(x, y + 208 * u, wide * ease(0.35f, 1.6f, t), 3 * u, faded(red, 0.9f));
+    write(draw, f.w - 60 * u, f.h - bar * 0.5f - 13 * u, 26 * u, "SPACE  skip", faded(dim, 0.7f * ease(0.6f, 1.0f, t)), Align::right);
+}
+
 void Hud::draw(Overlay& overlay, const Input& input) {
     notice(input);
     const Frame f(overlay, input);
     if (f.status) {
         health_ += (static_cast<float>(f.status->health) - health_) * (1.0f - std::exp(-9.0f * input.seconds));
     }
+    if (input.kill_cam && input.kill_cam->running()) {
+        kill_card(f, *input.kill_cam);
+    } else {
+        everything(f);
+    }
+    if (input.kill_cam && input.kill_cam->veil() > 0.0f) {
+        overlay.rectangle(0, 0, f.w, f.h, {0, 0, 0, input.kill_cam->veil()});
+    }
+}
+
+void Hud::everything(const Frame& f) {
+    const Input& input = f.in;
     const bool over = f.view.phase == Phase::cleared || f.view.phase == Phase::failed || f.view.phase == Phase::won;
     if (!over && f.view.phase != Phase::briefing) {
         if (input.playing) {

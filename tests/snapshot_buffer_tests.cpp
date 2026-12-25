@@ -83,3 +83,32 @@ TEST_CASE("every event is delivered once and in order, even when frames skip sna
     }
     CHECK(buffer.take_events().empty());
 }
+
+TEST_CASE("slow motion shows every moment in turn, and then returns to the present") {
+    client::SnapshotBuffer buffer;
+    std::uint32_t sent = 100;
+    buffer.push(moving(sent));
+    const auto frame = [&](double pace) {
+        buffer.push(moving(++sent));
+        buffer.advance(tick, pace);
+        return buffer.sample()->characters[0].position.x;
+    };
+    float x = 0.0f;
+    for (int i = 0; i < 120; ++i) x = frame(1.0);
+    std::vector<float> seen;
+    buffer.take_events();
+    for (int i = 0; i < 120; ++i) {
+        const float now = frame(0.25);
+        CHECK(now - x == doctest::Approx(0.025f).epsilon(0.02));
+        x = now;
+        for (const sim::Event& event : buffer.take_events()) seen.push_back(event.position.x);
+    }
+    CHECK(seen.size() >= 29);
+    CHECK(seen.size() <= 31);
+    CHECK(sent * 0.1f - x > 8.0f);
+    x = frame(1.0);
+    CHECK(sent * 0.1f - x < 0.5f);
+    // Nothing got lost on the way: it is up to the caller what is still of interest.
+    for (const sim::Event& event : buffer.take_events()) seen.push_back(event.position.x);
+    for (std::size_t i = 1; i < seen.size(); ++i) REQUIRE(seen[i] == seen[i - 1] + 1.0f);
+}

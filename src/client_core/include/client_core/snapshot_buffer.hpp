@@ -16,7 +16,9 @@ public:
     static constexpr double delay_ticks = 3.0;
 
     void push(sim::Snapshot snapshot);
-    void advance(double seconds);
+    // With a `pace` below 1 the display falls behind the server, to look closer at a
+    // moment. Back at 1 it returns to the present at once.
+    void advance(double seconds, double pace = 1.0);
     // The world at the current display time. Empty before the first snapshot. Its
     // events are left out: they belong to moments, not to a blend of two.
     std::optional<sim::Snapshot> sample() const;

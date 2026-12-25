@@ -31,18 +31,20 @@ void SnapshotBuffer::push(sim::Snapshot snapshot) {
     snapshots_.push_back(std::move(snapshot));
 }
 
-void SnapshotBuffer::advance(double seconds) {
+void SnapshotBuffer::advance(double seconds, double pace) {
     if (snapshots_.empty()) {
         return;
     }
-    display_tick_ += seconds * sim::ticks_per_second;
+    display_tick_ += seconds * pace * sim::ticks_per_second;
     // Our clock and the server's drift apart, so steer gently towards the target
     // delay. Jumping there would be visible.
     const double newest = snapshots_.back().tick;
     const double error = newest - delay_ticks - display_tick_;
-    display_tick_ += std::abs(error) > snap_error_ticks
-                         ? error
-                         : error * std::min(1.0, seconds * correction_per_second);
+    if (pace == 1.0) {
+        display_tick_ += std::abs(error) > snap_error_ticks
+                             ? error
+                             : error * std::min(1.0, seconds * correction_per_second);
+    }
     display_tick_ = std::min(display_tick_, newest);
 
     while (snapshots_.size() >= 2 && snapshots_[1].tick <= display_tick_) {

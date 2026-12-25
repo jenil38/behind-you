@@ -15,7 +15,7 @@ namespace net {
 
 // Raise when a message or a level changes: mismatched builds then refuse to
 // connect instead of misreading each other.
-inline constexpr std::uint16_t protocol_version = 4;
+inline constexpr std::uint16_t protocol_version = 5;
 inline constexpr std::uint16_t default_port = 7777;
 inline constexpr std::size_t max_name_length = 16;
 

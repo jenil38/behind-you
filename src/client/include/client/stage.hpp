@@ -12,6 +12,8 @@
 
 namespace client {
 
+class KillCam;
+
 // Each player's colour, shared by the world and the screen texts.
 render::Rgb player_color(sim::PlayerId id);
 
@@ -33,6 +35,7 @@ struct Self {
     bool trigger = false;
     math::Vec3 position;       // of the body's centre
     bool has_position = false;  // otherwise the snapshot's is used
+    const KillCam* kill_cam = nullptr;  // only while it runs
 };
 
 // A place on the screen's behalf: where a name or a marker belongs.

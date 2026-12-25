@@ -9,7 +9,7 @@ add_executable(sim_tests main.cpp sim_tests.cpp)
 target_link_libraries(sim_tests PRIVATE arena_options doctest sim)
 add_test(NAME sim COMMAND sim_tests)
 
-add_executable(net_tests main.cpp net_tests.cpp predictor_tests.cpp snapshot_buffer_tests.cpp)
+add_executable(net_tests main.cpp kill_cam_tests.cpp net_tests.cpp predictor_tests.cpp snapshot_buffer_tests.cpp)
 target_link_libraries(net_tests PRIVATE arena_options doctest client_core)
 add_test(NAME net COMMAND net_tests)
 

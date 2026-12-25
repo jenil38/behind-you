@@ -6,6 +6,7 @@
 #include "bot/brain.hpp"
 #include "client/hud.hpp"
 #include "client/stage.hpp"
+#include "client_core/kill_cam.hpp"
 #include "client_core/net_client.hpp"
 #include "client_core/predictor.hpp"
 #include "client_core/snapshot_buffer.hpp"
@@ -29,6 +30,7 @@ public:
     const std::string& close_reason() const { return net_.close_reason(); }
     // Empty until the first word from the server.
     const std::optional<sim::Snapshot>& view() const { return view_; }
+    const KillCam& kill_cam() const { return kill_cam_; }
 
     // Passes everything on to what is seen and heard.
     void show(Stage& stage, float seconds);
@@ -38,11 +40,14 @@ private:
     void receive();
     void look_around(render::Window& window, float turn);
     void read_keys(const render::Window& window);
+    void stand_still(render::Window& window);
+    void begin_kill_cam(math::Vec3 where);
     void tick();
 
     NetClient net_;
     SnapshotBuffer buffer_;
     Predictor predictor_;
+    KillCam kill_cam_;
     std::optional<sim::Snapshot> view_;
     std::vector<sim::Event> events_;
     std::optional<bot::Brain> brain_;
@@ -56,6 +61,7 @@ private:
     double since_input_ = 0.0;
     bool trigger_ready_ = false;
     bool trigger_ = false;
+    bool jump_ready_ = true;
     int seen_level_ = -1;
     sim::Phase seen_phase_ = sim::Phase::waiting;
 };

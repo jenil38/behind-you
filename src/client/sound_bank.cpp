@@ -952,6 +952,20 @@ SoundBank make_sounds() {
             m.tone(w, 0, 0.05f, 480, 420, 0.001f, 0.009f, 0.5f);
             return w;
         });
+        make(bank, Sound::kill_cam, 1, 0.70f, 3, [](Maker& m) {
+            Wave w(samples(3.6f));
+            // A blow on metal, and strings that shriek and slide away from each other.
+            m.tone(w, 0, 0.9f, 220, 82, 0.002f, 0.18f, 0.55f);
+            m.noise(w, 0, 0.5f, Pass::band, 3200, 500, 0.9f, 0.001f, 0.07f, 1.0f);
+            m.ring(w, 0, {587.3f, 830.6f, 1244.5f, 1864.7f}, 0.45f, 0.26f);
+            add(w, chord(m, 1.5f, {1174.7f, 1244.5f, 1396.9f}, 0.015f, 2600, -0.10f), 0, 0.13f);
+            add(w, chord(m, 1.5f, {587.3f, 622.3f}, 0.02f, 2200, 0.06f), 0, 0.12f);
+            // Then relief: a warm chord opens up under it.
+            add(w, chord(m, 2.7f, {146.8f, 220.0f, 293.7f, 370.0f, 440.0f}, 0.7f, 1900, 0), 0.45f, 0.19f);
+            // Drawn in, back to the fight.
+            m.noise(w, 1.72f, 0.70f, Pass::band, 320, 4300, 1.3f, 0.66f, 0.04f, 0.60f);
+            return w;
+        });
     }
     return bank;
 }

@@ -163,7 +163,7 @@ void Game::frame(float seconds) {
         }
     }
     draw_curtain(seconds);
-    speaker_->update(*stage_, {.level = heard_level_, .menu = !session_, .hush = opening_ && intro_ < title_at,
+    speaker_->update(*stage_, {.level = heard_level_, .menu = !session_, .hush = opening_ && intro_ < title_at, .still = session_ && session_->kill_cam().running(),
                                .volume = settings_.volume * (1.0f - curtain_), .music = settings_.music}, seconds);
     if (cue_ == Cue::intro) speaker_->intro();
     if (cue_ == Cue::title) speaker_->title();
@@ -231,7 +231,8 @@ void Game::play(float seconds) {
     }
     // Night falls over the results. The arenas themselves stay as bright as they are.
     const bool over = view->phase == sim::Phase::cleared || view->phase == sim::Phase::failed || view->phase == sim::Phase::won;
-    results_ = over ? std::min(1.0f, results_ + seconds / 1.4f) : 0.0f;
+    const bool watching = session_->kill_cam().running();
+    results_ = over && !watching ? std::min(1.0f, results_ + seconds / 1.4f) : 0.0f;
     stage_->scene().night = night_light * ease(0.0f, 1.0f, results_);
     stage_->scene().mist = night_mist * ease(0.0f, 1.0f, results_);
     covering_ |= over && view->phase_ticks < sim::ticks_per_second / 4;

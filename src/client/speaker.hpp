@@ -18,6 +18,7 @@ public:
         int level = -1;     // the place that is shown, or -1 for silence around the player
         bool menu = false;  // nobody is playing
         bool hush = false;  // no music yet; it starts from its beginning afterwards
+        bool still = false;  // the world holds its breath
         float volume = 1.0f;  // of everything
         float music = 1.0f;
     };

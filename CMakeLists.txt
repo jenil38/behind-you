@@ -70,6 +70,7 @@ target_link_libraries(server_core PUBLIC net PRIVATE arena_options winmm)
 
 # The parts of a client that need no window, shared with the bots.
 add_library(client_core STATIC
+    src/client_core/kill_cam.cpp
     src/client_core/net_client.cpp
     src/client_core/predictor.cpp
     src/client_core/snapshot_buffer.cpp)

@@ -51,6 +51,7 @@ public:
         float seconds = 0.0f;
         bool playing = true;      // the mouse belongs to the game
         std::string invitation;   // how friends can join, while there is still room
+        const KillCam* kill_cam = nullptr;
     };
     void draw(render::Overlay& overlay, const Input& input);
     void open_map(bool open) { map_open_ = open; }
@@ -73,6 +74,8 @@ private:
     struct Frame;
 
     void notice(const Input& input);
+    void everything(const Frame& f);
+    void kill_card(const Frame& f, const KillCam& cam);
     void markers(const Frame& f);
     void middle(const Frame& f);
     void corners(const Frame& f);

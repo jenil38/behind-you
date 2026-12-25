@@ -285,7 +285,7 @@ std::optional<sim::Snapshot> decode_snapshot(const Frame& frame) {
         return valid_or_none(job.carrier) && finite(job.position);
     });
     ok = ok && read_list(r, out.events, max_events, [&](sim::Event& event) {
-        const bool known = read_enum(r, event.kind, sim::EventKind::ping);
+        const bool known = read_enum(r, event.kind, sim::EventKind::kill_cam);
         event.who = r.u8();
         event.position = r.vec3();
         return known && valid_or_none(event.who) && finite(event.position);

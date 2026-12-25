@@ -49,6 +49,7 @@ enum class Sound : std::uint8_t {
     kill,          // you killed something
     hover,         // another row of a menu
     click,
+    kill_cam,      // you see what was hunting you
     count,
 };
 

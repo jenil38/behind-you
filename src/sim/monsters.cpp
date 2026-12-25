@@ -44,6 +44,9 @@ constexpr int stun_after_crash = seconds(2.2f);
 constexpr int stun_from_pain = seconds(0.55f);
 constexpr int dying_time = seconds(1.6f);
 constexpr int reveal_time = seconds(2.5f);
+// Longer than the kill-cam itself, to find one's feet again afterwards.
+constexpr int kill_cam_safety = seconds(kill_cam_seconds + 0.8f);
+constexpr int kill_cam_interval = seconds(20.0f);
 constexpr int path_interval = 12;
 constexpr float safe_spawn_distance = 11.0f;
 constexpr float far_spawn_distance = 32.0f;  // from here it would take too long to arrive
@@ -607,6 +610,13 @@ void World::hurt_monster(ecs::Entity entity, int damage, PlayerId attacker) {
         monster.climbing = false;
         if (Player* player = registry_.find<Player>(entity_of(attacker))) {
             ++player->kills;
+            if (attacker == monster.target && !player->down && player->kill_cam_pause == 0) {
+                // The one moment to see plainly what was behind you. It is only seen by the
+                // killer, and the game goes on meanwhile, so nothing may hurt them.
+                player->kill_cam_pause = kill_cam_interval;
+                player->safe_ticks = kill_cam_safety;
+                emit(EventKind::kill_cam, attacker, registry_.get<Position>(entity).value, attacker);
+            }
         }
     }
 }

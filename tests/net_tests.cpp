@@ -51,7 +51,7 @@ sim::Snapshot full_snapshot() {
     }
     for (std::uint32_t i = 0; i < 64; ++i) {
         out.projectiles.push_back({70000 + i, 1, {static_cast<float>(i), 1, 2}});
-        out.events.push_back({sim::EventKind::warning, 2, {0, static_cast<float>(i), 0}});
+        out.events.push_back({i == 0 ? sim::EventKind::kill_cam : sim::EventKind::warning, 2, {0, static_cast<float>(i), 0}});
     }
     for (int i = 0; i < 8; ++i) {
         out.jobs.push_back({place, 77, true, 2});
@@ -159,6 +159,7 @@ TEST_CASE("the largest possible snapshot fits in a frame and round-trips") {
     CHECK(copy->jobs[7].active);
     CHECK(copy->jobs[7].carrier == 2);
     REQUIRE(copy->events.size() == 64);
+    CHECK(copy->events[0].kind == sim::EventKind::kill_cam);
     CHECK(copy->events[63].kind == sim::EventKind::warning);
     CHECK(copy->events[63].position.y == 63.0f);
     REQUIRE(copy->projectiles.size() == 64);

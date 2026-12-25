@@ -523,6 +523,68 @@ TEST_CASE("Enough hits in a row stop an attack") {
     CHECK(status_of(world, 1).health == max_health);
 }
 
+// Lets a player shoot at a stalker that hunts `prey` until it is dead.
+void kill_stalker(World& world, PlayerId killer, PlayerId prey) {
+    const Vec3 feet = position_of(world, killer) + Vec3{4, -0.9f, 0};
+    const ecs::Entity stalker = Access::monster(world, MonsterKind::stalker, feet, prey);
+    Access::freeze(world, stalker);
+    Access::health(world, stalker).current = 5;
+    world.set_input(killer, {button_fire, -math::pi / 2, 0});
+    REQUIRE(run_until(world, 2.0f, [&] { return Access::find(world, stalker)->action == MonsterAction::dying; }));
+    world.set_input(killer, {0, -math::pi / 2, 0});
+}
+
+TEST_CASE("Whoever kills their own hunter gets a kill-cam, and nobody else does") {
+    World world = playing(2, 1);
+    Access::put(world, 1, hall);
+    Access::put(world, 2, {19, 0, -7});
+    kill_stalker(world, 1, 1);
+    const Snapshot view = world.view_for(1);
+    REQUIRE(events_of(view, EventKind::kill_cam) == 1);
+    CHECK(events_of(world.view_for(2), EventKind::kill_cam) == 0);
+    // There is something to look at: now they see it plainly.
+    REQUIRE(view.monsters.size() == 1);
+    CHECK(view.monsters[0].action == MonsterAction::dying);
+    CHECK_FALSE(view.monsters[0].shadow_only);
+    const auto event = std::find_if(view.events.begin(), view.events.end(), [](const Event& e) { return e.kind == EventKind::kill_cam; });
+    CHECK(math::length(event->position - view.monsters[0].position) < 0.01f);
+
+    // Not every time, or it would only be in the way.
+    kill_stalker(world, 1, 1);
+    CHECK(events_of(world.view_for(1), EventKind::kill_cam) == 0);
+    run(world, 21.0f);
+    kill_stalker(world, 1, 1);
+    CHECK(events_of(world.view_for(1), EventKind::kill_cam) == 1);
+}
+
+TEST_CASE("Killing a teammate's hunter is no reason for a kill-cam") {
+    World world = playing(2, 1);
+    Access::put(world, 1, hall);
+    Access::put(world, 2, {19, 0, -7});
+    kill_stalker(world, 1, 2);
+    CHECK(events_of(world.view_for(1), EventKind::kill_cam) == 0);
+    CHECK(events_of(world.view_for(2), EventKind::kill_cam) == 0);
+    Access::hurt(world, 1, 10);
+    CHECK(status_of(world, 1).health == max_health - 10);
+}
+
+TEST_CASE("Nothing hurts a player during their kill-cam, but soon after it does again") {
+    World world = playing(2, 1);
+    Access::put(world, 1, hall);
+    Access::put(world, 2, {19, 0, -7});
+    kill_stalker(world, 1, 1);
+    Access::hurt(world, 1, 40);
+    Access::hurt(world, 2, 40);  // the game goes on for the others
+    CHECK(status_of(world, 1).health == max_health);
+    CHECK(status_of(world, 2).health == max_health - 40);
+    run(world, kill_cam_seconds);
+    Access::hurt(world, 1, 40);
+    CHECK(status_of(world, 1).health == max_health);
+    run(world, 1.0f);
+    Access::hurt(world, 1, 40);
+    CHECK(status_of(world, 1).health == max_health - 40);
+}
+
 TEST_CASE("Crawlers cross the ceiling, drop on their prey and climb over containers") {
     World world = playing(2, 1);
     Access::put(world, 1, hall);

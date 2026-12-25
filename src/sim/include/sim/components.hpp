@@ -39,6 +39,8 @@ struct Player {
     int warn_cooldown = 0;
     int ping_cooldown = 0;
     int pickup_delay = 0;
+    int safe_ticks = 0;      // nothing can hurt them that long
+    int kill_cam_pause = 0;  // ticks until they can get another one
     int kills = 0;
     int warnings = 0;
     int revives = 0;

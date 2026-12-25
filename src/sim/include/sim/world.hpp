@@ -24,6 +24,7 @@ inline constexpr float eye_height = 0.7f;  // above the player's centre
 inline constexpr math::Vec3 player_half{0.33f, 0.9f, 0.33f};
 inline constexpr float job_reach = 2.0f;  // how close counts as being there
 inline constexpr float exit_reach = 4.5f;
+inline constexpr float kill_cam_seconds = 2.4f;  // how long a player may look at what was hunting them
 
 using PlayerId = std::uint8_t;  // 1 to max_players
 inline constexpr PlayerId no_player = 0;
@@ -135,6 +136,7 @@ enum class EventKind : std::uint8_t {
     lightning,
     job_step,   // part of the job is done
     ping,       // a teammate marks this place
+    kill_cam,   // you killed what was hunting you, there: have a good look at it
 };
 struct Event {
     EventKind kind = EventKind::shot;
