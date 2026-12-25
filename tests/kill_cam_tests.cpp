@@ -96,6 +96,21 @@ TEST_CASE("the second camera looks up at what is still on the ceiling, and follo
     CHECK(crawler.position.y == doctest::Approx(0.35f));
 }
 
+TEST_CASE("the second camera keeps the head of a leaping monster in the picture") {
+    const sim::Level& level = sim::levels()[0];
+    for (const float up : {0.0f, 0.4f, 0.8f, 1.2f}) {
+        CAPTURE(up);
+        const Vec3 feet = level.player_spawns.front();
+        const sim::MonsterState mimic{.id = 7, .kind = sim::MonsterKind::mimic, .position = feet + Vec3{0, 0.9f + up, 0}};
+        client::KillCam cam;
+        cam.begin(level, mimic, feet + Vec3{3, 0.9f, 0}, {});
+        cam.advance(0.3f);
+        const client::KillCam::View view = cam.view(mimic.position);
+        const Vec3 head = math::normalize(mimic.position + Vec3{0, 0.85f, 0} - view.position);
+        CHECK(std::asin(head.y) - view.pitch < 0.39f * view.vertical_fov);  // below the black bar
+    }
+}
+
 TEST_CASE("time runs slowly during a kill-cam, but not for long") {
     client::KillCam cam;
     CHECK_FALSE(cam.running());

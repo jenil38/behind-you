@@ -24,13 +24,14 @@ struct Style {
     float camera;
     float aim;       // while it stands
     float aim_down;  // once it has collapsed
+    float middle;
     float head;
 };
 constexpr std::array<Style, sim::monster_kinds> styles{{
-    {4.0f, 0.90f, 1.22f, 0.78f, 1.75f},
-    {2.5f, 0.80f, 0.38f, 0.30f, 0.45f},
-    {3.5f, 1.00f, 1.15f, 0.78f, 1.75f},
-    {5.4f, 1.10f, 1.75f, 1.15f, 2.80f},
+    {4.0f, 0.90f, 1.22f, 0.78f, 0.90f, 1.75f},
+    {2.5f, 0.80f, 0.38f, 0.30f, 0.35f, 0.45f},
+    {3.5f, 1.00f, 1.15f, 0.78f, 0.90f, 1.75f},
+    {5.4f, 1.10f, 1.75f, 1.15f, 1.45f, 2.80f},
 }};
 const Style& style(sim::MonsterKind kind) { return styles[static_cast<std::size_t>(kind)]; }
 
@@ -113,6 +114,11 @@ void KillCam::begin(const sim::Level& level, const sim::MonsterState& monster, V
         }
         // On its bright side.
         score += 0.7f * math::dot(around(front + off), level.sun);
+        // And with an open view, not with a wall across half of the picture.
+        for (const float side : {-0.42f, 0.42f}) {
+            const Vec3 edge = camera - around(front + off + turn * 0.5f + side) * room;
+            score -= 0.6f * (1.0f - free_share(level, camera, edge));
+        }
         if (score > best) {
             best = score;
             angle_ = front + off;
@@ -154,9 +160,9 @@ KillCam::View KillCam::view(Vec3 body) const {
     const float share = smooth(-0.6f, sim::kill_cam_seconds + 0.6f, time_);
     const float standing = std::max(film.aim, film.head - 0.35f * distance_);  // close up, only its upper part fits
     const float height = mix(standing, film.aim_down, smooth(0.7f, 2.2f, time_));
+    const float in_the_air = std::max(0.0f, body.y - ground_.y - film.middle);  // in a leap, or falling off a ceiling
     const Vec3 position = place(share);
-    // Follow it down if it falls off a wall or a ceiling.
-    const Vec3 to = Vec3{body.x, std::max(ground_.y + height, body.y - 0.3f), body.z} - position;
+    const Vec3 to = Vec3{body.x, ground_.y + height + in_the_air, body.z} - position;
     View out;
     out.position = position;
     out.vertical_fov = 0.74f;
