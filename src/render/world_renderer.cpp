@@ -989,7 +989,10 @@ MeshId WorldRenderer::add_mesh(const MeshData& mesh) {
 void WorldRenderer::load(const LevelLook& look) {
     impl_->next = std::make_unique<LevelGpu>(look, impl_->shared, impl_->settings.light_texel);
 }
-bool WorldRenderer::prepare(double seconds) { return !impl_->next || impl_->next->prepare(seconds); }
+bool WorldRenderer::prepare(double seconds) {
+    impl_->last_frame = {};  // this frame will take longer, but not because of its picture
+    return !impl_->next || impl_->next->prepare(seconds);
+}
 float WorldRenderer::progress() const { return impl_->next ? impl_->next->progress() : 1.0f; }
 void WorldRenderer::show() {
     if (impl_->next) {

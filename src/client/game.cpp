@@ -243,7 +243,9 @@ void Game::play(float seconds) {
     const bool there = revealed(built);
     heard_level_ = there ? view->level : -1;
     window_.set_waits_for_screen(built);
-    levels_.work(!built ? loading_slice : view->phase == sim::Phase::playing ? playing_slice : playing_slice * 2.5);
+    if (!watching) {  // it begins with a short standstill, which can wait until the screen is black
+        levels_.work(!built ? loading_slice : view->phase == sim::Phase::playing ? playing_slice : playing_slice * 2.5);
+    }
     // Even unseen, everything has to keep moving, or it would jump later.
     session_->show(*stage_, seconds);
     if (there) {
