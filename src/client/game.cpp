@@ -251,7 +251,9 @@ void Game::play(float seconds) {
         hud_.open_map(window_.key_down(Key::tab));
         session_->show(hud_, overlay_, *stage_, size, !paused, invitation_, seconds);
     } else {
-        Hud::draw_loading(overlay_, size, view->level, built ? 1.0f : levels_.progress(), clock_, paused ? ease(0.0f, 1.0f, page_veil_) : 1.0f);
+        // Whoever joins during the results waits for the next place, not for this one.
+        const int awaited = built || levels_.coming() < 0 ? view->level : levels_.coming();
+        Hud::draw_loading(overlay_, size, awaited, built ? 1.0f : levels_.progress(), clock_, paused ? ease(0.0f, 1.0f, page_veil_) : 1.0f);
     }
     if (paused) {
         overlay_.set_opacity(1.0f - ease(0.0f, 1.0f, page_veil_));

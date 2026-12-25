@@ -21,6 +21,7 @@ public:
     void work(double seconds);
 
     int shown() const { return shown_; }
+    int coming() const { return coming_; }  // -1 if nothing is on its way
     float progress() const;
 
 private:

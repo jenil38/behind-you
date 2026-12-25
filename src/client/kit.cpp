@@ -1,6 +1,7 @@
 #include "kit.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
 
@@ -509,8 +510,9 @@ void rubbish(Kit& kit, Vec3 low, Vec3 high, int count) {
                 kit.use(Material::polymer, Rgb{0.7f, 0.68f, 0.62f} * kit.between(0.5f, 0.9f));
                 kit.build.quad({-0.1f, 0.006f, 0.14f}, {0.1f, 0.012f, 0.14f}, {0.1f, 0.006f, -0.14f}, {-0.1f, 0.018f, -0.14f});
                 break;
-            case 2: {  // a can
-                kit.use(Material::steel, {0.8f, 0.8f, 0.8f});
+            case 2: {  // a can, its paint worn
+                constexpr std::array<Rgb, 3> paints{{{0.42f, 0.12f, 0.09f}, {0.14f, 0.24f, 0.36f}, {0.34f, 0.33f, 0.30f}}};
+                kit.use(Material::steel, paints[static_cast<std::size_t>(i) % paints.size()]);
                 kit.build.cylinder({-0.06f, 0.033f, 0}, {0.06f, 0.033f, 0}, 0.033f, 12);
                 break;
             }
