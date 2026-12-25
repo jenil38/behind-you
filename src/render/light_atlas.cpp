@@ -45,19 +45,27 @@ bool can_be_seen(const std::vector<SolidBox>& boxes, std::size_t which, int face
 
 LightAtlas::LightAtlas(const std::vector<SolidBox>& boxes, Vec3 low, Vec3 high, float texel) {
     faces.resize(boxes.size() * 6);
-    for (std::size_t i = 0; i < boxes.size(); ++i) {
-        for (int face = 0; face < 6; ++face) {
-            if (!can_be_seen(boxes, i, face, low, high)) {
-                continue;
-            }
-            Rect& rect = faces[i * 6 + static_cast<std::size_t>(face)];
-            const auto texels = [&](int axis) {
-                const float size = boxes[i].half[axis] * 2.0f;
-                return std::clamp(static_cast<int>(std::ceil(size / texel)) + 1, 2, width - 2);
-            };
-            rect.width = texels(across_axis(face));
-            rect.height = texels(up_axis(face));
+    std::vector<bool> seen(faces.size());
+    float area = 0.0f;
+    for (std::size_t i = 0; i < faces.size(); ++i) {
+        const int face = static_cast<int>(i % 6);
+        const Vec3& half = boxes[i / 6].half;
+        seen[i] = can_be_seen(boxes, i / 6, face, low, high);
+        area += seen[i] ? 4.0f * half[across_axis(face)] * half[up_axis(face)] : 0.0f;
+    }
+    // A huge level gets coarser ones, or it would take several times as long to light.
+    constexpr float most_texels = 2.2e6f;
+    texel = std::max(texel, std::sqrt(area / most_texels));
+    for (std::size_t i = 0; i < faces.size(); ++i) {
+        if (!seen[i]) {
+            continue;
         }
+        const auto texels = [&](int axis) {
+            const float size = boxes[i / 6].half[axis] * 2.0f;
+            return std::clamp(static_cast<int>(std::ceil(size / texel)) + 1, 2, width - 2);
+        };
+        faces[i].width = texels(across_axis(static_cast<int>(i % 6)));
+        faces[i].height = texels(up_axis(static_cast<int>(i % 6)));
     }
     // Fill rows from left to right, tallest faces first.
     std::vector<std::size_t> order(faces.size());
